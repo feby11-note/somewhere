@@ -11,6 +11,275 @@
   <meta property="og:description" content="AI RolePlay APP 不負責任評比，價格、功能一次看！">
   <meta property="og:url" content="https://feby11-note.github.io/somewhere/notes/platform/index.html">
   <meta property="og:type" content="website">
+
+  <style>
+    /* =================================================================
+       🎨 配色規則
+       藍色：結構、標題、一般數字
+       粉色：可以點 / 目前選擇 / 計算
+       橘綠紫：數字對應（只在重點摘要和表格）
+       金銀銅：排名（只在排行表）
+       奶茶色：純資訊標籤
+       ================================================================= */
+    :root {
+      --ink: #3a4766;          /* 主要文字 */
+      --ink-soft: #7d89a3;     /* 次要文字 */
+      --line: #dde5f1;         /* 分隔線 */
+      --blue: #5c74b0;
+      --blue-deep: #3f5fa8;
+      --blue-soft: #eef3fb;
+      --blue-line: #d3def0;
+
+      /* 粉：可點的按鈕、選擇、計算 */
+      --accent: #ec6a93;
+      --accent-soft: #fdeef3;
+      --accent-line: #f6c3d4;
+
+      /* 奶茶：純資訊標籤 */
+      --tag-bg: #f6f1ea;
+      --tag-text: #8a7357;
+
+      /* 數字對應底色 */
+      --unit-bg: #fff4e8;  --unit-line: #f6c999;   /* 🟠 最大單單價 */
+      --low-bg:  #ebf8f1;  --low-line:  #a8dcbf;   /* 🟢 最便宜模型 */
+      --high-bg: #f4eefc;  --high-line: #cdb6eb;   /* 🟣 最豪華模型 */
+    }
+
+    /* ================= 通用 ================= */
+    .hero-sub { margin-top: 6px; font-size: 13px; color: var(--ink-soft); text-align: center; }
+    .sub-panel { box-sizing: border-box; width: 100%; }
+    .sub-panel:not(.active), .rank-panel:not(.active), .toggle-panel:not(.active),
+    .platform-panel:not(.active), .member-panel:not(.active) { display: none; }
+    .bookmark-tabs { scroll-margin-top: 70px; }
+    .footnote { font-size: 13px; line-height: 1.7; }
+
+    .pc-foot { margin-top: 20px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .pc-foot .footnote { margin: 3px 0; }
+
+    /* 數字對應：藍字 + 對應底色 + 外框 */
+    .c-unit, .c-low, .c-high { color: var(--blue-deep) !important; font-weight: 700 !important; }
+    .c-unit { background: var(--unit-bg) !important; box-shadow: inset 0 0 0 1px var(--unit-line); }
+    .c-low  { background: var(--low-bg)  !important; box-shadow: inset 0 0 0 1px var(--low-line); }
+    .c-high { background: var(--high-bg) !important; box-shadow: inset 0 0 0 1px var(--high-line); }
+
+    /* ================= 置中：分頁按鈕、說明文字 ================= */
+    .pill-tabs, .toggle-row { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; }
+    .panel-note { text-align: center; }
+
+    /* 💰 代幣單價 / 💬 每則花費：底線式分頁 */
+    .pill-tabs {
+      gap: 0 32px !important; padding: 0 !important; margin: 0 0 20px !important;
+      background: none !important; border: none !important; border-radius: 0 !important;
+      box-shadow: none !important; border-bottom: 1px solid var(--line) !important;
+    }
+    .pill-tab {
+      background: none !important; border: none !important; border-radius: 0 !important;
+      box-shadow: none !important; border-bottom: 2px solid transparent !important;
+      margin-bottom: -1px !important; padding: 10px 4px !important;
+      font-size: 15px; font-weight: 400; color: var(--ink-soft) !important; cursor: pointer;
+    }
+    .pill-tab:hover { color: var(--ink) !important; }
+    .pill-tab.active { color: var(--accent) !important; border-bottom-color: var(--accent) !important; font-weight: 600; }
+
+    /* 💸 最便宜 / 👑 最豪華：選到的變粉色 */
+    .toggle-btn.active {
+      background: var(--accent-soft) !important; color: var(--accent) !important;
+      border-color: var(--accent-line) !important; box-shadow: inset 0 0 0 1px var(--accent-line) !important;
+      font-weight: 600;
+    }
+
+    /* ================= 排行表 ================= */
+    .rank-table tr td { font-weight: 400; }
+    .rank-table tr.rank-1 td, .rank-table tr.rank-2 td, .rank-table tr.rank-3 td { background: transparent; }
+    .rank-table tr.rank-1 { background: linear-gradient(90deg, #ffdf85 0%, #fff5d6 45%, #fff 100%); }
+    .rank-table tr.rank-2 { background: linear-gradient(90deg, #cfd8e6 0%, #edf1f7 45%, #fff 100%); }
+    .rank-table tr.rank-3 { background: linear-gradient(90deg, #f2bd92 0%, #fbe6d4 45%, #fff 100%); }
+    .rank-table td.muted { color: var(--ink-soft); font-weight: 400; }
+    .rank-table td.best  { color: var(--blue-deep); font-weight: 700; }
+
+    .goto-detail, .goto-member {
+      background: none; border: none; padding: 0; cursor: pointer; font: inherit;
+      color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px;
+    }
+
+    /* ================= 平台選單 / 會員選單 ================= */
+    .platform-tabs, .member-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; overflow: visible; }
+    .platform-tabs .ptab, .member-tabs .ptab { font-size: 13px; padding: 5px 14px; margin: 0; white-space: nowrap; }
+    .platform-tabs .ptab.active, .member-tabs .ptab.active {
+      background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600;
+    }
+
+    /* ================= 平台標題（置中） ================= */
+    .pc-head {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      text-align: center; padding-bottom: 16px; border-bottom: 1px solid var(--line);
+    }
+    .pc-title { display: flex; align-items: baseline; gap: 8px; }
+    .pc-name { font-size: 22px; font-weight: 700; color: var(--ink); }
+    .pc-cur  { font-size: 14px; color: var(--ink-soft); }
+    .pc-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .pc-tag { font-size: 12px; font-weight: 400; color: var(--tag-text); background: var(--tag-bg); padding: 3px 10px; border-radius: 999px; }
+
+    /* ================= 區塊 ================= */
+    .pc-sec { padding: 22px 0; border-bottom: 1px solid var(--line); }
+    .pc-sec:last-child { border-bottom: none; padding-bottom: 0; }
+
+    /* 區塊大標題：藍字＋底線（重點摘要、購買管道、快速計算 ①～⑤ 共用） */
+    .pc-h, .qc-h {
+      display: inline-block; font-size: 16px; font-weight: 700; color: var(--blue-deep);
+      border-bottom: 2px solid var(--blue-deep); padding: 0 2px 4px; margin-bottom: 10px;
+    }
+    .pc-h-hint { font-size: 12px; color: var(--ink-soft); margin: 0 0 16px; }
+
+    /* 小標題：短直線（每則回覆花費、儲值方案） */
+    .pc-sub {
+      font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 10px;
+      padding-left: 8px; border-left: 3px solid var(--blue-line);
+    }
+
+    .pc-divider { height: 1px; background: var(--line); margin: 22px 0; }
+
+    /* 重點摘要 3 格 */
+    .pc-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .pc-box { border-radius: 12px; padding: 12px 6px; text-align: center; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+    .pc-box span { display: block; font-size: 12px; color: var(--blue); margin-bottom: 4px; font-weight: 400; }
+    .pc-box b { font-size: 20px; color: var(--blue-deep); font-variant-numeric: tabular-nums; }
+
+    /* 數字並排（計算結果） */
+    .pc-stats { display: flex; }
+    .pc-stat { flex: 1 1 0; padding: 2px 12px; text-align: center; border-left: 1px solid var(--accent-line); }
+    .pc-stat:first-child { border-left: none; }
+    .pc-stat span { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 2px; }
+    .pc-stat b { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+    /* ================= 購買管道（底線式） ================= */
+    .pc-tabs { display: flex; flex-wrap: wrap; gap: 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+    .pc-ch {
+      background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+      padding: 8px 2px; font: inherit; font-size: 15px; color: var(--ink-soft); cursor: pointer; transition: .15s;
+    }
+    .pc-ch:hover:not(:disabled) { color: var(--ink); }
+    .pc-ch.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+    .pc-ch:disabled { cursor: default; }
+    .pc-ch small { font-size: 11px; font-weight: 400; color: var(--ink-soft); margin-left: 4px; }
+
+    /* 連動區：左側直線（跟手動計算器邊框同色） */
+    .pc-linked { border-left: 3px solid var(--accent-line); padding-left: 18px; }
+    .pc-linked-hint { font-size: 12px; color: var(--ink-soft); margin: 0 0 16px; }
+    .pc-linked-hint b { color: var(--accent); font-weight: 600; }
+
+    /* ================= 手動計算器 ================= */
+    .pc-calc {
+      max-width: 520px; margin: 0 auto; padding: 18px 16px 14px; text-align: center;
+      background: var(--accent-soft); border: 2px dashed var(--accent-line); border-radius: 20px;
+    }
+    .pc-calc-title { font-size: 16px; font-weight: 700; color: var(--accent); margin-bottom: 12px; }
+    .pc-calc-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
+    .pc-calc-row input {
+      width: 90px; padding: 6px 10px; text-align: center; font-size: 18px; font-weight: 700;
+      color: var(--accent); background: #fff; border: 2px solid var(--accent-line); border-radius: 999px;
+    }
+    .pc-calc-row input:focus { outline: none; border-color: var(--accent); }
+    .pc-quick-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+    .pc-quick {
+      background: #fff; border: 1px solid var(--accent-line); border-radius: 999px; padding: 2px 10px;
+      font: inherit; font-size: 12px; color: var(--accent); cursor: pointer;
+    }
+    .pc-quick:hover, .pc-quick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pc-calc-out { margin-top: 16px; }
+    .pc-calc .footnote { margin-top: 10px; }
+
+    /* ================= 表格並排 ================= */
+    .pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .pc-grid .data-table td { font-weight: 400; }
+    .pc-grid .data-table td.cost-min { color: var(--ink-soft); }
+    .pc-grid .data-table small { font-size: 12px; color: var(--ink-soft); }
+    .pc-grid .footnote { margin-top: 10px; }
+    .pc-empty { font-size: 14px; color: var(--ink-soft); }
+
+    /* 計算器對應的列：數字變成計算器的粉色 */
+    .pc-grid .data-table tr.pc-hit td { background: var(--accent-soft); color: var(--accent) !important; font-weight: 700; }
+
+    .pc-notes .footnote { margin: 3px 0; }
+    .pc-notes .goto-member { display: inline-block; margin-top: 12px; font-size: 14px; }
+
+    /* ================= 會員方案（置中） ================= */
+    .pc-mplan:not(.active) { display: none; }
+    .pc-mplan { padding-top: 4px; text-align: center; }
+    .pc-mprice {
+      display: table; margin: 0 auto 14px; font-size: 14px; font-weight: 600; color: var(--accent);
+      background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 999px; padding: 5px 16px;
+    }
+    .pc-mplan ul { list-style: none; padding: 0; margin: 0; font-size: 14px; line-height: 1.9; color: var(--ink); }
+    .pc-mplan li { padding: 2px 0; }
+    .member-panel .pc-tabs { justify-content: center; }
+
+    /* ================= 快速計算 ================= */
+    .qc-top { margin-bottom: 18px; }
+    .qc-step { padding: 22px 0; border-bottom: 1px solid var(--line); text-align: left; }
+    .qc-h { margin-bottom: 14px; }
+
+    .qc-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+    .qc-row .ptab { font-size: 13px; padding: 5px 14px; margin: 0; white-space: nowrap; }
+    .qc-row .ptab.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600; }
+    .qc-row .ptab:disabled { cursor: default; }
+
+    .qc-step .pc-calc-row, .qc-step .pc-quick-row { justify-content: flex-start; }
+
+    .qc-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-width: 640px; }
+    .qc-plan {
+      background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px;
+      font: inherit; color: var(--ink); line-height: 1.5; cursor: pointer; transition: .15s;
+    }
+    .qc-plan b { display: block; font-size: 14px; }
+    .qc-plan small { font-size: 12px; color: var(--ink-soft); }
+    .qc-plan:hover { border-color: var(--accent-line); }
+    .qc-plan.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .qc-plan.active small { color: var(--accent); }
+
+    .qc-qty { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--ink); }
+    .qc-qty button {
+      width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+      border: 1px solid var(--accent-line); background: #fff; color: var(--accent); font-size: 16px;
+    }
+    .qc-qty button:hover { background: var(--accent-soft); }
+    .qc-qty b { min-width: 24px; text-align: center; font-size: 16px; color: var(--accent); }
+
+    .qc-result {
+      max-width: 520px; margin: 24px auto 0; padding: 20px 16px 16px; text-align: center;
+      background: var(--accent-soft); border: 2px dashed var(--accent-line); border-radius: 20px;
+    }
+    .qc-summary { font-size: 13px; line-height: 1.8; color: var(--ink-soft); }
+    .qc-summary b { color: var(--ink); }
+    .qc-big { font-size: 15px; color: var(--ink); margin: 10px 0 16px; }
+    .qc-big strong { font-size: 36px; color: var(--accent); margin: 0 6px; }
+    .qc-empty { font-size: 14px; color: var(--ink-soft); margin: 0; }
+
+    /* ================= 全站置中（表格、備註除外） ================= */
+    /* 平台按鈕、購買管道、方案分頁 */
+    .platform-tabs, .member-tabs, .qc-row, .pc-tabs { justify-content: center; }
+
+    /* 區塊標題、說明、快速計算各步驟 */
+    .pc-sec, .qc-top, .qc-step { text-align: center; }
+    .qc-step .pc-calc-row, .qc-step .pc-quick-row { justify-content: center; }
+    .qc-plans { margin: 0 auto; }
+
+    /* 例外：表格區、備註維持靠左（長文字置中不好讀） */
+    .pc-grid, .pc-notes { text-align: left; }
+    
+    /* ================= 📱 手機版 ================= */
+    @media (max-width: 600px) {
+      .pc-grid { grid-template-columns: 1fr; gap: 20px; }
+      .pc-boxes { gap: 6px; }
+      .pc-box span, .pc-stat span { font-size: 11px; }
+      .pc-box b, .pc-stat b { font-size: 16px; }
+      .pc-stat { padding: 2px 6px; }
+      .pc-linked { padding-left: 10px; }
+      .pc-tabs { gap: 0 16px; }
+      .pc-ch { font-size: 14px; }
+      .pc-calc { padding: 14px 10px 12px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -21,34 +290,34 @@
     <div class="cloud cloud-4"></div>
   </div>
 
-    <div class="topbar">
+  <div class="topbar">
     <div class="topbar-inner">
       <a href="../../home.html" class="topbar-back">← 回到首頁</a>
     </div>
   </div>
-
 
   <div class="page-wrap">
     <div class="container">
 
       <!-- Hero -->
       <div class="hero">
-        <h1 class="hero-title">🎮 各平台價格評比</h1>
+        <h1 class="hero-title">🎮 平台價格懶人包</h1>
+        <p class="hero-sub">資料更新日：2026/12/15</p>
       </div>
 
-      <!-- 主內容（價格比較） -->
       <div class="main-panel active" id="main-price">
 
-        <!-- 書籤 Tab：綜合排行 / 各平台詳情 -->
+        <!-- 書籤 Tab -->
         <div class="bookmark-tabs">
           <button class="bookmark-tab active" data-sub="ranking">🔥 綜合排行</button>
           <button class="bookmark-tab" data-sub="detail">🔍 各平台詳情</button>
+          <button class="bookmark-tab" data-sub="calc">➕ 快速計算機</button>
+          <button class="bookmark-tab" data-sub="member">👑 會員方案</button>
         </div>
 
         <!-- ▌綜合排行 -->
         <div class="sub-panel active" id="sub-ranking">
 
-          <!-- 代幣單價 / 每則回覆 切換 -->
           <div class="pill-tabs">
             <button class="pill-tab active" data-rank="unit">💰 代幣單價比較</button>
             <button class="pill-tab" data-rank="reply">💬 每則回覆花費</button>
@@ -56,589 +325,116 @@
 
           <!-- 代幣單價 -->
           <div class="rank-panel active" id="rank-unit">
-            <p class="panel-note">以各家<u>最划算購買方案</u>計算<strong>「1代幣＝多少台幣」</strong> 越低越划算</p>
+            <p class="panel-note">
+              ➤ 比較各家<strong>「1 代幣 ＝ 多少台幣」</strong>，越低能夠買到的代幣越多<br>
+              ➤ 以<u><strong>「常態優惠價」</strong>計算，首購優惠不列入</u>，首購價格請見→ <button type="button" class="goto-detail">各平台詳情</button><br>
+              ➤ 排名依<strong>「<u>最大單購買</u>」</strong>的單價排序
+            </p>
             <div class="rank-table-wrap">
               <table class="rank-table">
                 <thead>
-                  <tr>
-                    <th>排名</th>
-                    <th>平台</th>
-                    <th>代幣名稱</th>
-                    <th>最小額購買</th>
-                    <th>最大單購買</th>
-                  </tr>
+                  <tr><th>排名</th><th>平台</th><th>代幣名稱</th><th>最小額購買</th><th>最大單購買</th></tr>
                 </thead>
-                <tbody>
-                  <tr class="rank-1">
-                    <td>🥇</td><td>Crushie</td><td>寶石 💎</td>
-                    <td class="muted">$0.222</td><td class="best">$0.133</td>
-                  </tr>
-                  <tr class="rank-2">
-                    <td>🥈</td><td>Doki</td><td>心動 💗</td>
-                    <td class="muted">$0.150</td><td class="best">$0.149</td>
-                  </tr>
-                  <tr class="rank-3">
-                    <td>🥉</td><td>Floze</td><td>愛心 💖</td>
-                    <td class="muted">$0.208</td><td class="best">$0.164</td>
-                  </tr>
-                  <tr>
-                    <td>4</td><td>卿卿我我</td><td>果醬 🍓</td>
-                    <td class="muted">$0.263</td><td class="best">$0.240</td>
-                  </tr>
-                  <tr>
-                    <td>5</td><td>Fuwa</td><td>蜜晶 🔶</td>
-                    <td class="muted">$0.353</td><td class="best">$0.300</td>
-                  </tr>
-                  <tr>
-                    <td>6</td><td>Touchie</td><td>金幣 🪙</td>
-                    <td class="muted">$0.633</td><td class="best">$0.260</td>
-                  </tr>
-                  <tr>
-                    <td>7</td><td>鴨達</td><td>翅膀 🪶</td>
-                    <td class="muted">$0.340</td><td class="best">$0.324</td>
-                  </tr>
-                  <tr>
-                    <td>8</td><td>Crush</td><td>點數 🔹</td>
-                    <td class="muted">$1.071</td><td class="best">$0.937</td>
-                  </tr>
-                </tbody>
+                <tbody id="rank-unit-body"></tbody>
               </table>
             </div>
-            <p class="footnote">※ Floze 以首購網頁 85 折優惠方案計算</p>
-            <p class="footnote">※ Crush 以網頁優惠方案計算</p>
+            <div class="pc-foot">
+              <p class="footnote">※ 有網頁版購買的平台（Floze、Fuwa、Crush...）以網頁版價格計算，Floze 為網頁常態 9 折</p>
+              <p class="footnote">※ 各家代幣面額不同（例：鴨答每則 20 翅膀起），本表代幣單價僅供參考，實際請看「每則回覆花費」</p>
+              <p class="footnote">※ 卿卿我我會員另有加贈10%，不列入計算</p>
+              <p class="footnote">※ Doki 含常態加贈 10%，本表僅計算鑽石（另有心動貨幣）</p>
+              <p class="footnote">※ Doki 最小額 $60 與最大單 $15,000 單價剛好相同；單價最低的是 $1,490 方案</p>
+            </div>
           </div>
 
           <!-- 每則回覆花費 -->
           <div class="rank-panel" id="rank-reply">
-            <p class="panel-note"><strong>發一則訊息要花多少台幣</strong>，以各家<u>最划算方案</u>計算</p>
+            <p class="panel-note">
+              <strong>發一則訊息要花多少台幣</strong>，越低越划算<br>
+              排名依<strong>「<u>最大單購買</u>」</strong>的花費排序
+            </p>
 
             <div class="toggle-row">
-              <button class="toggle-btn active" data-toggle="cheap">使用最便宜模型</button>
-              <button class="toggle-btn" data-toggle="exp">使用最貴模型</button>
+              <button class="toggle-btn active" data-toggle="low">💸 最便宜模型</button>
+              <button class="toggle-btn" data-toggle="high">👑 最豪華模型</button>
             </div>
 
-            <div class="toggle-panel active" id="toggle-cheap">
+            <div class="toggle-panel active" id="toggle-low">
               <div class="rank-table-wrap">
                 <table class="rank-table">
-                  <thead>
-                    <tr><th>排名</th><th>平台</th><th>每則代幣數</th><th>每則花費</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr class="rank-1"><td>🥇</td><td>Doki</td><td>2</td><td class="best">$0.298</td></tr>
-                    <tr class="rank-2"><td>🥈</td><td>鴨達</td><td>1</td><td class="best">$0.324</td></tr>
-                    <tr class="rank-3"><td>🥉</td><td>Crushie</td><td>5</td><td class="best">$0.665</td></tr>
-                    <tr><td>4</td><td>Touchie</td><td>2</td><td class="best">$0.680</td></tr>
-                    <tr><td>5</td><td>Crush</td><td>1</td><td class="best">$0.937</td></tr>
-                    <tr><td>6</td><td>Floze</td><td>6</td><td class="best">$0.984</td></tr>
-                    <tr><td>7</td><td>Fuwa</td><td>5</td><td class="best">$1.500</td></tr>
-                    <tr><td>8</td><td>卿卿我我</td><td>5</td><td class="best">$1.200</td></tr>
-                  </tbody>
+                  <thead><tr><th>排名</th><th>平台</th><th>每則代幣</th><th>最小額購買</th><th>最大單購買</th></tr></thead>
+                  <tbody id="rank-low-body"></tbody>
                 </table>
               </div>
-              <p class="footnote">※ 模型便宜與貴 不代表回覆長短</p>
-              <p class="footnote">※ 請自行評估模型品質與使用偏好</p>
             </div>
 
-            <div class="toggle-panel" id="toggle-exp">
+            <div class="toggle-panel" id="toggle-high">
               <div class="rank-table-wrap">
                 <table class="rank-table">
-                  <thead>
-                    <tr><th>排名</th><th>平台</th><th>每則代幣數</th><th>每則花費</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr class="rank-1"><td>🥇</td><td>Crushie</td><td>10</td><td class="best">$1.33</td></tr>
-                    <tr class="rank-2"><td>🥈</td><td>Touchie</td><td>8</td><td class="best">$2.080</td></tr>
-                    <tr class="rank-3"><td>🥉</td><td>Fuwa</td><td>8</td><td class="best">$2.400</td></tr>
-                    <tr><td>4</td><td>Floze</td><td>16</td><td class="best">$2.624</td></tr>
-                    <tr><td>5</td><td>Doki</td><td>20</td><td class="best">$2.980</td></tr>
-                    <tr><td>6</td><td>卿卿我我</td><td>15</td><td class="best">$3.600</td></tr>
-                    <tr><td>7</td><td>鴨達</td><td>20</td><td class="best">$6.480</td></tr>
-                    <tr><td>8</td><td>Crush</td><td>8</td><td class="best">$7.496</td></tr>
-                  </tbody>
+                  <thead><tr><th>排名</th><th>平台</th><th>每則代幣</th><th>最小額購買</th><th>最大單購買</th></tr></thead>
+                  <tbody id="rank-high-body"></tbody>
                 </table>
               </div>
-              <p class="footnote">※ 模型便宜與貴 不代表回覆長短</p>
-              <p class="footnote">※ 請自行評估模型品質與使用偏好</p>
+            </div>
+
+            <div class="pc-foot">
+              <p class="footnote">※ 每則花費 = 代幣單價 × 每則消耗代幣數</p>
+              <p class="footnote">※ 如有正在折扣中的模型，一律以原價計算</p>
+              <p class="footnote">※ Fuwa 彈性模式以上限 25 蜜晶計算</p>
+              <p class="footnote">※ Crush 另有彈性模式（依用量、無上限），以固定最高 8 點計算</p>
+              <p class="footnote" id="rank-excluded"></p>
+              <p class="footnote">※ 模型便宜與貴 不代表回覆長短與模型品質，請自行評估與使用偏好</p>
             </div>
           </div>
 
         </div>
-        <!-- /sub-ranking -->
 
         <!-- ▌各平台詳情 -->
         <div class="sub-panel" id="sub-detail">
-
-          <div class="platform-tabs">
-            <button class="ptab active" data-platform="75">卿卿我我</button>
-            <button class="ptab" data-platform="floze">Floze</button>
-            <button class="ptab" data-platform="crush">Crush</button>
-            <button class="ptab" data-platform="duck">鴨達</button>
-            <button class="ptab" data-platform="crushie">Crushie</button>
-            <button class="ptab" data-platform="Doki">Doki</button>
-            <button class="ptab" data-platform="touchie">Touchie</button>
-            <button class="ptab" data-platform="fuwa">Fuwa</button>
-          </div>
-
-          <!-- 卿卿我我 -->
-          <div class="platform-panel active" id="panel-75">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：果醬 🍓</span>
-              <span class="platform-tag">可購買月卡</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買價格</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>果醬</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>300</td><td>$79</td><td>$0.263</td></tr>
-                      <tr><td>500</td><td>$130</td><td>$0.260</td></tr>
-                      <tr><td>600</td><td>$155</td><td>$0.258</td></tr>
-                      <tr><td>898</td><td>$230</td><td>$0.256</td></tr>
-                      <tr><td>1183</td><td>$300</td><td>$0.254</td></tr>
-                      <tr><td>1593</td><td>$400</td><td>$0.251</td></tr>
-                      <tr><td>2653</td><td>$660</td><td>$0.249</td></tr>
-                      <tr><td>3612</td><td>$890</td><td>$0.246</td></tr>
-                      <tr><td>4465</td><td>$1090</td><td>$0.244</td></tr>
-                      <tr><td>7813</td><td>$1890</td><td>$0.242</td></tr>
-                      <tr class="best-row"><td>9804</td><td>$2350</td><td><strong>$0.240</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">每則回覆花費</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>每則果醬</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                    <tbody>
-                      <tr><td>5</td><td class="cost-cheap">$1.20</td><td>$1.315</td></tr>
-                      <tr><td>10</td><td class="cost-cheap">$2.40</td><td>$2.630</td></tr>
-                      <tr><td>15</td><td class="cost-cheap">$3.60</td><td>$3.945</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = $2350 最大單方案<br>
-                    ※ 買最貴方案 = $79 最小額方案
-                </p>
-              </div>
-              <p class="footnote">※ 月卡/會員方案 不在此次評比範圍內</p>
-            </div>
-          </div>
-
-          <!-- Floze -->
-<!-- Floze -->
-<div class="platform-panel" id="panel-floze">
-  <div class="platform-header">
-    <span class="platform-currency">代幣單位：愛心 💖</span>
-    <span class="platform-tag">網頁購買有 85折 / 9折 ✨</span>
-  </div>
-
-  <!-- 上排：APP原價 ＋ 85折 -->
-  <div class="panel-grid">
-    <div class="panel-card">
-      <div class="panel-card-title">APP 購買（原價）</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>愛心</th><th>台幣</th><th>單價</th></tr></thead>
-          <tbody>
-            <tr><td>370</td><td>$90</td><td>$0.243</td></tr>
-            <tr><td>750</td><td>$180</td><td>$0.240</td></tr>
-            <tr><td>1140</td><td>$270</td><td>$0.237</td></tr>
-            <tr><td>1420</td><td>$330</td><td>$0.232</td></tr>
-            <tr><td>2150</td><td>$490</td><td>$0.228</td></tr>
-            <tr><td>2470</td><td>$550</td><td>$0.223</td></tr>
-            <tr><td>3170</td><td>$690</td><td>$0.218</td></tr>
-            <tr><td>4160</td><td>$890</td><td>$0.214</td></tr>
-            <tr><td>5190</td><td>$1090</td><td>$0.210</td></tr>
-            <tr><td>7460</td><td>$1490</td><td>$0.200</td></tr>
-            <tr><td>11750</td><td>$2290</td><td>$0.195</td></tr>
-            <tr class="best-row"><td>15490</td><td>$2990</td><td><strong>$0.193</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel-card">
-      <div class="panel-card-title">網頁購買 85折（首購）</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>愛心</th><th>台幣</th><th>單價</th></tr></thead>
-          <tbody>
-            <tr><td>370</td><td>$77</td><td>$0.208</td></tr>
-            <tr><td>750</td><td>$153</td><td>$0.204</td></tr>
-            <tr><td>1140</td><td>$230</td><td>$0.202</td></tr>
-            <tr><td>1420</td><td>$280</td><td>$0.197</td></tr>
-            <tr><td>2150</td><td>$417</td><td>$0.194</td></tr>
-            <tr><td>2470</td><td>$468</td><td>$0.189</td></tr>
-            <tr><td>3170</td><td>$586</td><td>$0.185</td></tr>
-            <tr><td>4160</td><td>$756</td><td>$0.182</td></tr>
-            <tr><td>5190</td><td>$926</td><td>$0.178</td></tr>
-            <tr><td>7460</td><td>$1266</td><td>$0.170</td></tr>
-            <tr><td>11750</td><td>$1946</td><td>$0.166</td></tr>
-            <tr class="best-row"><td>15490</td><td>$2541</td><td><strong>$0.164</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- 下排：9折 ＋ 每則回覆花費 -->
-  <div class="panel-grid" style="margin-top: 12px;">
-    <div class="panel-card">
-      <div class="panel-card-title">網頁購買 9折</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>愛心</th><th>台幣</th><th>單價</th></tr></thead>
-          <tbody>
-            <tr><td>370</td><td>$81</td><td>$0.219</td></tr>
-            <tr><td>750</td><td>$162</td><td>$0.216</td></tr>
-            <tr><td>1140</td><td>$243</td><td>$0.213</td></tr>
-            <tr><td>1420</td><td>$297</td><td>$0.209</td></tr>
-            <tr><td>2150</td><td>$441</td><td>$0.205</td></tr>
-            <tr><td>2470</td><td>$495</td><td>$0.200</td></tr>
-            <tr><td>3170</td><td>$621</td><td>$0.196</td></tr>
-            <tr><td>4160</td><td>$801</td><td>$0.193</td></tr>
-            <tr><td>5190</td><td>$981</td><td>$0.189</td></tr>
-            <tr><td>7460</td><td>$1341</td><td>$0.180</td></tr>
-            <tr><td>11750</td><td>$2061</td><td>$0.175</td></tr>
-            <tr class="best-row"><td>15490</td><td>$2691</td><td><strong>$0.174</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel-card">
-      <div class="panel-card-title">每則回覆花費</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>每則愛心</th>
-              <th>買最便宜方案</th>
-              <th>買最貴方案</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>6</td><td class="cost-cheap">$0.984</td><td>$1.458</td></tr>
-            <tr><td>9</td><td class="cost-cheap">$1.476</td><td>$2.187</td></tr>
-            <tr><td>12</td><td class="cost-cheap">$1.968</td><td>$2.916</td></tr>
-            <tr><td>16</td><td class="cost-cheap">$2.624</td><td>$3.888</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="footnote" style="margin-top:8px">
-        ※ 買最便宜方案 = 網頁85折 $2541 方案<br>
-        ※ 買最貴方案 = APP 原價 $90 方案
-      </p>
-    </div>
-  </div>
-
-</div>
-
-          <!-- Crush -->
-          <div class="platform-panel" id="panel-crush">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：點數 🔹</span>
-              <span class="platform-tag">網頁購買較便宜</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>點數</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>56</td><td>$75</td><td>$1.339</td></tr>
-                      <tr><td>144</td><td>$185</td><td>$1.285</td></tr>
-                      <tr><td>212</td><td>$270</td><td>$1.274</td></tr>
-                      <tr><td>320</td><td>$400</td><td>$1.250</td></tr>
-                      <tr><td>456</td><td>$560</td><td>$1.228</td></tr>
-                      <tr><td>704</td><td>$850</td><td>$1.207</td></tr>
-                      <tr><td>920</td><td>$1100</td><td>$1.196</td></tr>
-                      <tr><td>1360</td><td>$1600</td><td>$1.176</td></tr>
-                      <tr><td>1928</td><td>$2250</td><td>$1.167</td></tr>
-                      <tr class="best-row"><td>2840</td><td>$3250</td><td><strong>$1.144</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">網頁購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>點數</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>70</td><td>$75</td><td>$1.071</td></tr>
-                      <tr><td>176</td><td>$185</td><td>$1.051</td></tr>
-                      <tr><td>260</td><td>$270</td><td>$1.038</td></tr>
-                      <tr><td>390</td><td>$400</td><td>$1.026</td></tr>
-                      <tr><td>560</td><td>$560</td><td>$1.000</td></tr>
-                      <tr><td>860</td><td>$850</td><td>$0.988</td></tr>
-                      <tr><td>1120</td><td>$1100</td><td>$0.982</td></tr>
-                      <tr><td>1650</td><td>$1600</td><td>$0.970</td></tr>
-                      <tr><td>2350</td><td>$2250</td><td>$0.957</td></tr>
-                      <tr class="best-row"><td>3470</td><td>$3250</td><td><strong>$0.937</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-            <div class="panel-card" style="margin-top:12px">
-              <div class="panel-card-title">每則回覆花費</div>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead><tr><th>每則點數</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                  <tbody>
-                    <tr><td>1</td><td class="cost-cheap">$0.937</td><td>$1.071</td></tr>
-                    <tr><td>2</td><td class="cost-cheap">$1.874</td><td>$2.142</td></tr>
-                    <tr><td>4</td><td class="cost-cheap">$3.748</td><td>$4.284</td></tr>
-                    <tr><td>8</td><td class="cost-cheap">$7.496</td><td>$8.568</td></tr>
-                  </tbody>
-                </table>
-              </div>
-                <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = 網頁版 $3250 最大單方案<br>
-                    ※ 買最貴方案 = APP購買 $75 最小額方案
-                </p>
-            </div>
-          </div>
-
-          <!-- 鴨達 -->
-          <div class="platform-panel" id="panel-duck">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：翅膀 🪶</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>翅膀</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>500</td><td>$170</td><td>$0.340</td></tr>
-                      <tr><td>1000</td><td>$340</td><td>$0.340</td></tr>
-                      <tr><td>3090</td><td>$1020</td><td>$0.330</td></tr>
-                      <tr class="best-row"><td>5250</td><td>$1700</td><td><strong>$0.324</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">每則回覆花費</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>每則翅膀</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                    <tbody>
-                      <tr><td>1</td><td class="cost-cheap">$0.324</td><td>$0.340</td></tr>
-                      <tr><td>2</td><td class="cost-cheap">$0.648</td><td>$0.680</td></tr>
-                      <tr><td>3</td><td class="cost-cheap">$0.972</td><td>$1.020</td></tr>
-                      <tr><td>4</td><td class="cost-cheap">$1.296</td><td>$1.360</td></tr>
-                      <tr><td>8</td><td class="cost-cheap">$2.592</td><td>$2.720</td></tr>
-                      <tr><td>10</td><td class="cost-cheap">$3.240</td><td>$3.400</td></tr>
-                      <tr><td>12</td><td class="cost-cheap">$3.888</td><td>$4.080</td></tr>
-                      <tr><td>20</td><td class="cost-cheap">$6.480</td><td>$6.800</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                 <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = $1700 最大單<br>
-                    ※ 買最貴方案 = $170 最小額
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Crushie -->
-          <div class="platform-panel" id="panel-crushie">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：寶石 💎</span>
-              <span class="platform-tag">可購買月卡</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>寶石</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>405</td><td>$90</td><td>$0.222</td></tr>
-                      <tr><td>900</td><td>$150</td><td>$0.167</td></tr>
-                      <tr><td>2025</td><td>$320</td><td>$0.158</td></tr>
-                      <tr><td>4200</td><td>$690</td><td>$0.164</td></tr>
-                      <tr><td>10500</td><td>$1490</td><td>$0.142</td></tr>
-                      <tr class="best-row"><td>22500</td><td>$2990</td><td><strong>$0.133</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">每則回覆花費</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>每則寶石</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                    <tbody>
-                      <tr><td>5</td><td class="cost-cheap">$0.665</td><td>$1.110</td></tr>
-                      <tr><td>10</td><td class="cost-cheap">$1.330</td><td>$2.220</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                 <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = $2990 最大單<br>
-                    ※ 買最貴方案 = $90 最小額
-                </p>
-              </div>
-              <p class="footnote">※ 月卡/會員方案 不在此次評比範圍內</p>
-            </div>
-          </div>
-
-          <!-- Doki -->
-          <div class="platform-panel" id="panel-Doki">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：心動 💗</span>
-              <span class="platform-tag">可購買月卡</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>心動</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>400</td><td>$60</td><td>$0.150</td></tr>
-                      <tr><td>1000</td><td>$150</td><td>$0.150</td></tr>
-                      <tr><td>2000</td><td>$320</td><td>$0.160</td></tr>
-                      <tr><td>4000</td><td>$690</td><td>$0.173</td></tr>
-                      <tr><td>6000</td><td>$990</td><td>$0.165</td></tr>
-                      <tr class="best-row"><td>10000</td><td>$1490</td><td><strong>$0.149</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">每則回覆花費</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>每則心動</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                    <tbody>
-                      <tr><td>2</td><td class="cost-cheap">$0.298</td><td>$0.300</td></tr>
-                      <tr><td>5</td><td class="cost-cheap">$0.745</td><td>$0.750</td></tr>
-                      <tr><td>20</td><td class="cost-cheap">$2.980</td><td>$3.000</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = $1490 最大單<br>
-                    ※ 買最貴方案 = $60 最小額
-                </p>
-              </div>
-              <p class="footnote">※ 月卡/會員方案 不在此次評比範圍內</p>
-            </div>
-          </div>
-
-          <!-- Touchie -->
-          <div class="platform-panel" id="panel-touchie">
-            <div class="platform-header">
-              <span class="platform-currency">代幣單位：金幣 🪙</span>
-              <span class="platform-tag">可購買月卡</span>
-            </div>
-            <div class="panel-grid">
-              <div class="panel-card">
-                <div class="panel-card-title">APP 購買</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>金幣</th><th>台幣</th><th>單價</th></tr></thead>
-                    <tbody>
-                      <tr><td>300</td><td>$190</td><td>$0.633</td></tr>
-                      <tr><td>540</td><td>$320</td><td>$0.593</td></tr>
-                      <tr><td>1200</td><td>$690</td><td>$0.575</td></tr>
-                      <tr><td>2600</td><td>$1290</td><td>$0.496</td></tr>
-                      <tr><td>5400</td><td>$2290</td><td>$0.424</td></tr>
-                      <tr class="best-row"><td>8800</td><td>$2990</td><td><strong>$0.34</strong></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="panel-card">
-                <div class="panel-card-title">每則回覆花費</div>
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead><tr><th>每則金幣</th><th>買最便宜方案</th><th>買最貴方案</th></tr></thead>
-                    <tbody>
-                      <tr><td>2</td><td class="cost-cheap">$0.680</td><td>$1.266</td></tr>
-                      <tr><td>4</td><td class="cost-cheap">$1.360</td><td>$2.532</td></tr>
-                      <tr><td>8</td><td class="cost-cheap">$2.720</td><td>$5.064</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p class="footnote" style="margin-top:8px">
-                    ※ 買最便宜方案 = $2990 最大單<br>
-                    ※ 買最貴方案 = $190 最小額
-                </p>
-              </div>
-              <p class="footnote">※ 月卡/會員方案 不在此次評比範圍內</p>
-            </div>
-          </div>
-<!-- Fuwa -->
-<div class="platform-panel" id="panel-fuwa">
-  <div class="platform-header">
-    <span class="platform-currency">代幣單位：蜜晶 🔶</span>
-  </div>
-  <div class="panel-grid">
-    <div class="panel-card">
-      <div class="panel-card-title">APP 購買</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th>蜜晶</th><th>台幣</th><th>單價</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>255</td><td>$90</td><td>$0.353</td></tr>
-            <tr><td>850 <small class="muted">（30為贈）</small></td><td>$290</td><td>$0.341</td></tr>
-            <tr><td>1485 <small class="muted">（100為贈）</small></td><td>$490</td><td>$0.330</td></tr>
-            <tr><td>2150 <small class="muted">（200為贈）</small></td><td>$690</td><td>$0.321</td></tr>
-            <tr class="best-row"><td>3300 <small class="muted">（500為贈）</small></td><td>$990</td><td><strong>$0.300</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <div class="panel-card">
-      <div class="panel-card-title">每則回覆花費</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th>每則蜜晶</th><th>買最便宜方案</th><th>買最貴方案</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>5</td><td class="cost-cheap">$1.500</td><td>$1.765</td></tr>
-            <tr><td>8</td><td class="cost-cheap">$2.400</td><td>$2.824</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="footnote" style="margin-top:8px">
-        ※ 買最便宜方案 = $990 最大單（含贈送）<br>
-        ※ 買最貴方案 = $90 最小額
-      </p>
-    </div>
-  </div>
-</div>
-
+          <div class="platform-tabs" id="platform-tabs"></div>
+          <div id="platform-panels"></div>
         </div>
-        <!-- /sub-detail -->
+
+        <!-- ▌快速計算 -->
+        <div class="sub-panel" id="sub-calc">
+          <p class="panel-note">
+            ➤ 選擇平台、方案與模型，算出可以聊幾則<br>
+            ➤ 可選擇所有購買管道（包含首購）<br>
+            ➤ 可手動輸入代幣、現有代幣數量
+          </p>
+          <div class="pc-divider"></div>
+          <div class="qc-top">
+            <div class="qc-h">① 選擇平台</div>
+            <div class="qc-row" id="qc-platforms"></div>
+          </div>
+          <div id="qc"></div>
+        </div>
+
+        <!-- ▌會員方案 -->
+        <div class="sub-panel" id="sub-member">
+          <p class="panel-note">
+            ➤ 月卡 / 訂閱方案整理<br>
+            ➤ 不參與綜合排行，僅供參考
+          </p>
+          <div class="pc-divider"></div>
+          <div class="member-tabs" id="member-tabs"></div>
+          <div id="member-panels"></div>
+          <div class="pc-foot">
+            <p class="footnote" id="member-none"></p>
+          </div>
+        </div>
 
       </div>
-      <!-- /main-price -->
 
       <!-- 免責聲明 -->
       <div class="notice-box">
-        <p>⚠️ 單純列出各種性價比，不代表推薦</p>
-        <p>⚠️ 本次評比不列入月卡 / 會員方案</p>
-        <p>⚠️ 價格不等於實際體驗，請按個人需求購買和遊玩</p>
-        <p>⚠️ 每家使用模型不同，請斟酌參考</p>
-        <p>⚠️ 模型便宜與否跟回覆長短不一定成正比</p>
-        <p>⚠️ 資料有時效性，建議以各平台官方為準</p>
+        <p><strong>⚠️ 注意事項</strong></p>
+        <p>・單純列出各種性價比，不代表推薦</p>
+        <p>・月卡 / 會員方案不參與綜合排行</p>
+        <p>・花費不等於實際體驗，請按個人需求購買和遊玩</p>
+        <p>・每家使用模型不同，請斟酌參考</p>
+        <p>・模型便宜與否跟回覆長短不一定成正比</p>
+        <p>・資料有時效性，建議以各平台官方為準</p>
       </div>
 
       <div class="footer">© 2026 ． created by feby</div>
@@ -646,47 +442,794 @@
     </div>
   </div>
 
-  <script>
-    // 書籤 Tab（綜合排行 / 各平台詳情）
-    document.querySelectorAll('.bookmark-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.bookmark-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById('sub-' + tab.dataset.sub).classList.add('active');
-      });
-    });
+<script>
+/* =====================================================================
+   📝 資料區：之後更新價格「只需要改這裡」
+   ---------------------------------------------------------------------
+   plans   ：[代幣數量, 台幣, '備註(可省略)']   ← 代幣數量請填「含贈送」
+   models  ：每則消耗代幣數，例如 5
+             要加小註記就寫 { cost: 25, note: '彈性上限' }
+             沒有固定價（全部依用量）就留空 []
+   rank    ：true = 排行榜用這個管道計算（每家只標一個）
+   decimals：單價顯示幾位小數（一般 3，鴨答 4）
+   members ：會員方案，沒有就留空 []
+   ===================================================================== */
 
-    // Pill Tab（代幣單價 / 每則回覆）
-    document.querySelectorAll('.pill-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.pill-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.rank-panel').forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById('rank-' + tab.dataset.rank).classList.add('active');
-      });
-    });
+const USD_RATE = 32;   // 美金匯率
 
-    // 最便宜/最貴切換
-    document.querySelectorAll('.toggle-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.toggle-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('toggle-' + btn.dataset.toggle).classList.add('active');
-      });
-    });
+const PLATFORMS = [
 
-    // 平台 Tab
-    document.querySelectorAll('.ptab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.platform-panel').forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById('panel-' + tab.dataset.platform).classList.add('active');
-      });
-    });
-  </script>
+  // ─────────── 卿卿我我 ───────────
+  {
+    id: 'q75', name: '卿卿我我', currency: '果醬', icon: '🍓', decimals: 3,
+    tags: ['有會員'],
+    channels: [
+      { label: 'APP 購買', rank: true, plans: [
+        [300, 79], [500, 130], [600, 155], [898, 230], [1183, 300], [1593, 400],
+        [2653, 660], [3612, 890], [4465, 1090], [7813, 1890], [9804, 2350],
+      ]},
+    ],
+    models: [5, 10, 15, 20, 25],
+    notes: ['會員儲值另加贈 10%（未計入）'],
+    members: [
+      { name: '通用會員', price: '$300 / 月', items: [
+        '開通立即發放 1,301 果醬',
+        '儲值果醬時加贈 +10%',
+        '訂閱期間免費提供情侶動態',
+        '多重個人資料額外 +20 個',
+        '移除廣告',
+      ]},
+    ],
+  },
+
+  // ─────────── Floze ───────────
+  {
+    id: 'floze', name: 'Floze', currency: '愛心', icon: '💖', decimals: 3,
+    tags: ['網頁常態 9 折', '首購 85 折'],
+    channels: [
+      { label: 'APP 原價', plans: [
+        [370, 90], [750, 180], [1140, 270], [1420, 330], [2150, 490], [2470, 550],
+        [3170, 690], [4160, 890], [5190, 1090], [7460, 1490], [11750, 2290], [15490, 2990],
+      ]},
+      { label: '網頁 9 折', rank: true, plans: [
+        [370, 81], [750, 162], [1140, 243], [1420, 297], [2150, 441], [2470, 495],
+        [3170, 621], [4160, 801], [5190, 981], [7460, 1341], [11750, 2061], [15490, 2691],
+      ]},
+      { label: '網頁首購 85 折', note: '首購限定，不列入排行', plans: [
+        [370, 77], [750, 153], [1140, 230], [1420, 280], [2150, 417], [2470, 468],
+        [3170, 586], [4160, 756], [5190, 926], [7460, 1266], [11750, 1946], [15490, 2541],
+      ]},
+    ],
+    models: [6, 9, 10, 12, 16, 18],
+    notes: ['排行以網頁常態 9 折計算'],
+    members: [],
+  },
+
+  // ─────────── Crush ───────────
+  {
+    id: 'crush', name: 'Crush', currency: '點數', icon: '🔹', decimals: 3,
+    tags: ['網頁購買較便宜', '另有彈性模式'],
+    channels: [
+      { label: 'APP 購買', plans: [
+        [56, 75], [144, 185], [212, 270], [320, 400], [456, 560],
+        [704, 850], [920, 1100], [1360, 1600], [1928, 2250], [2840, 3250],
+      ]},
+      { label: '網頁購買', rank: true, plans: [
+        [70, 75], [176, 185], [260, 270], [390, 400], [560, 560],
+        [860, 850], [1120, 1100], [1650, 1600], [2350, 2250], [3470, 3250],
+      ]},
+    ],
+    models: [1, 2, 4, 8],
+    flexRow: '彈性模式：依用量計價（無上限）',
+    notes: ['排行以網頁版價格計算', '彈性模式無上限，排行以固定最高 8 點計算'],
+    members: [],
+  },
+
+  // ─────────── 鴨答 ───────────
+  {
+    id: 'duck', name: '鴨答', currency: '翅膀', icon: '🪶', decimals: 4,
+    tags: ['有會員'],
+    channels: [
+      { label: 'APP 購買', rank: true, plans: [
+        [5000, 170], [10000, 340], [30900, 1020, '+900 贈'], [52500, 1700, '+2,500 贈'],
+      ]},
+    ],
+    models: [{ cost: 20, note: '可用羽毛' }, 50, 100, 120, { cost: 240, note: '活動價 180' }, 250, 500],
+    notes: [
+      '代幣面額較小，單價顯示至小數第 4 位',
+      '每則 20 翅膀的模型可使用免費貨幣「羽毛」',
+      '每則 240 翅膀的模型活動期間降為 180，本表以原價計算',
+    ],
+    members: [
+      { name: 'Caveduck PLUS', price: `US$19.99 / 月（約 NT$${Math.round(19.99 * USD_RATE)}）`,
+        note: `以 1 USD = ${USD_RATE} TWD 換算，實際依匯率`, items: [
+        '基礎聊天模型無限使用',
+        '基本語音無限使用',
+        'AI 圖片無限生成',
+        '附贈 5 張基本郵票',
+      ]},
+    ],
+  },
+
+  // ─────────── Crushie ───────────
+  {
+    id: 'crushie', name: 'Crushie', currency: '寶石', icon: '💎', decimals: 3,
+    tags: ['有會員', '首購多送 50%'],
+    channels: [
+      { label: 'APP 原價', rank: true, plans: [
+        [270, 90], [600, 150], [1350, 320], [2800, 690], [7000, 1490], [15000, 2990],
+      ]},
+      { label: 'APP 首購', note: '首購限定，不列入排行', plans: [
+        [405, 90, '+135 贈'], [900, 150, '+300 贈'], [2025, 320, '+675 贈'],
+        [4200, 690, '+1,400 贈'], [10500, 1490, '+3,500 贈'], [22500, 2990, '+7,500 贈'],
+      ]},
+    ],
+    models: [5, { cost: 10, note: '可用 5 折券' }, 15],
+    notes: ['排行以原價計算，首購多送 50% 不列入', '「超級記憶」需額外消耗寶石'],
+    members: [
+      { name: '寶石月卡', price: '$320', items: ['每月最高可領 2,550 寶石'] },
+      { name: '高級會員', price: '$990 / 月', items: [
+        '每月一次性到帳 4,000 免費寶石（僅訂閱期間有效）',
+        '專屬戀愛日記',
+        '靈感回復無限制使用',
+        '隨時編輯修改角色暱稱',
+        '每日簽到獎勵加倍',
+        '更優秀的記憶力',
+      ]},
+    ],
+  },
+
+  // ─────────── Doki ───────────
+  {
+    id: 'doki', name: 'Doki', currency: '鑽石', icon: '💎', decimals: 3,
+    tags: ['有會員', '常態加贈 10%'],
+    channels: [
+      { label: 'APP 購買（含加贈 10%）', rank: true, plans: [
+        [440, 60, '+40 贈'], [1100, 150, '+100 贈'], [2200, 320, '+200 贈'],
+        [4400, 690, '+400 贈'], [6600, 990, '+600 贈'], [11000, 1490, '+1,000 贈'],
+        [110000, 15000, '+10,000 贈'],
+      ]},
+    ],
+    models: [2, 5, 20, 32, 40, 50],
+    notes: [
+      'Doki 有「鑽石」與「心動」兩種貨幣，本排行僅計算鑽石',
+      '最小額 $60 與最大單 $15,000 單價剛好相同；單價最低的是 $1,490 方案',
+      '$15,000 方案搭配 VIP 俱樂部可能更划算，本排行不列入計算',
+      '累積購買成長值最多可額外領取 1,440 鑽石（未計入）',
+    ],
+    members: [
+      { name: 'Dokichat 月卡', price: '$150', items: [
+        '購買即得 1,000 鑽石',
+        '每日獎勵 30 天合計 1,500 鑽石',
+        '可編輯記憶總結',
+        '可與同一角色無限新建聊天',
+        '無廣告',
+      ]},
+      { name: '記憶強化月卡', price: '$490', items: [
+        '購買即得 3,000 鑽石',
+        '每日獎勵 30 天合計 1,500 鑽石',
+        '首次購買享 75 折',
+        '至少 200 句記憶容量',
+        '最多 10 個重要記憶總結',
+        '可編輯記憶總結、無限新建聊天、無廣告',
+      ]},
+      { name: '基礎月卡', price: '$30', items: [
+        '⚠️ 發放的是「心動」，不是鑽石',
+        '購買即得 500 心動',
+        '每日 50～100 心動，每月共 2,200 心動',
+      ]},
+    ],
+  },
+
+  // ─────────── Touchie ───────────
+  {
+    id: 'touchie', name: 'Touchie', currency: '金幣', icon: '🪙', decimals: 3,
+    tags: ['有會員'],
+    channels: [
+      { label: 'APP 購買', rank: true, plans: [
+        [300, 190], [540, 320], [1200, 690], [2600, 1290], [5400, 2290], [8800, 2990],
+      ]},
+    ],
+    models: [2, 4, 6, 8, 12, 16, 20, 24],
+    notes: ['部分模型需會員才能使用（仍列入排行）'],
+    members: [
+      { name: '初級會員', price: '1 個月 $320｜3 個月 $690｜12 個月 $1,290', items: [
+        '每月贈送 400 金幣（首月立即到帳）',
+        '32K 臨時記憶儲存',
+        '解鎖全部聊天模型',
+        '解鎖內心獨白、角色時光檔案、角色心動日記',
+        '解鎖 VIP 專屬聊天氣泡',
+        '無限制創作角色',
+        '無廣告',
+      ]},
+      { name: '黑鑽會員', price: '1 個月 $990｜3 個月 $1,990｜12 個月 $2,990', items: [
+        '每月贈送 1,800 金幣',
+        '64K 臨時記憶儲存',
+        '包含初級會員所有權益',
+        '角色永久記憶數據庫',
+        '提前訪問新功能',
+        '高峰期不排隊',
+      ]},
+    ],
+  },
+
+  // ─────────── Fuwa ───────────
+  {
+    id: 'fuwa', name: 'Fuwa', currency: '蜜晶', icon: '🔶', decimals: 3,
+    tags: ['網頁加贈較多', '部分依用量計價'],
+    channels: [
+      { label: 'APP 購買', plans: [
+        [255, 90], [850, 290, '+30 贈'], [1485, 490, '+100 贈'],
+        [2150, 690, '+200 贈'], [3300, 990, '+500 贈'], [6700, 1990, '+1,100 贈'],
+      ]},
+      { label: '網頁購買', rank: true, plans: [
+        [280, 90, '+25 贈'], [935, 290, '+115 贈'], [1635, 490, '+250 贈'],
+        [2365, 690, '+415 贈'], [3630, 990, '+830 贈'], [7370, 1990, '+1,770 贈'],
+        [11100, 2990, '+2,600 贈'],
+      ]},
+    ],
+    models: [5, 8, 10, { cost: 15, note: '彈性下限' }, { cost: 25, note: '彈性上限' }],
+    notes: ['排行以網頁版價格計算', '彈性模式依用量計價（15～25 蜜晶），排行以上限 25 計算'],
+    members: [],
+  },
+
+  // ─────────── Lunet ───────────
+  {
+    id: 'lunet', name: 'Lunet', currency: '餅乾', icon: '🍪', decimals: 3,
+    tags: ['首儲加贈 22%'],
+    channels: [
+      { label: 'APP 購買', rank: true, plans: [
+        [270, 60], [678, 150], [1450, 320], [3132, 690],
+        [4497, 990], [6770, 1490], [9044, 1990], [11317, 2490],
+      ]},
+      { label: 'APP 首儲', note: '每個方案限一次，不列入排行', plans: [
+        [329, 60, '+59 贈'], [827, 150, '+149 贈'], [1769, 320, '+319 贈'], [3821, 690, '+689 贈'],
+        [5486, 990, '+989 贈'], [8259, 1490, '+1,489 贈'], [11034, 1990, '+1,990 贈'], [13807, 2490, '+2,490 贈'],
+      ]},
+    ],
+    models: [15, 19],
+    notes: ['首儲加贈每個方案限一次，不列入排行'],
+    members: [],
+  },
+
+  // ─────────── Heartbeat ───────────
+  {
+    id: 'heartbeat', name: 'Heartbeat', currency: '點數', icon: '🤍', decimals: 3,
+    tags: ['依用量計價'],
+    channels: [
+      { label: 'APP 購買', rank: true, plans: [
+        [200, 59], [500, 119], [1200, 249], [2500, 380], [4500, 680], [6500, 980],
+      ]},
+    ],
+    models: [],
+    flexRow: '各模型皆依用量計價',
+    notes: ['各模型皆依用量計價，不列入模型花費排行', '點數永久有效'],
+    members: [],
+  },
+
+];
+
+
+/* =====================================================================
+   ⚙️ 程式區：以下不需要修改
+   ===================================================================== */
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const unitOf      = pl => pl[1] / pl[0];                                   // 台幣 ÷ 代幣
+const minPlan     = ch => ch.plans.reduce((a, b) => b[1] < a[1] ? b : a);  // 最小額
+const maxPlan     = ch => ch.plans.reduce((a, b) => b[1] > a[1] ? b : a);  // 最大單
+const rankChannel = p  => p.channels.find(c => c.rank) || p.channels[0];
+const costOf      = m  => typeof m === 'number' ? m : m.cost;
+const noteOf      = m  => typeof m === 'number' ? '' : (m.note || '');
+const hasMember   = p  => p.members && p.members.length > 0;
+const nt          = (n, d = 3) => '$' + n.toFixed(d);
+const num         = n => n.toLocaleString('en-US');
+const medal       = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
+const byId        = id => PLATFORMS.find(p => p.id === id);
+const panelOf     = el => el.closest('.platform-panel');
+const pOfPanel    = panel => byId(panel.id.replace('panel-', ''));
+const noEmoji     = t => t.replace(/^[^\p{L}\p{N}]+/u, '');                 // 去掉開頭 emoji（保險用）
+
+
+/* ---------- 綜合排行：代幣單價 ---------- */
+function renderUnitRank() {
+  const rows = PLATFORMS.map(p => {
+    const ch = rankChannel(p);
+    return { p, lo: unitOf(minPlan(ch)), hi: unitOf(maxPlan(ch)) };
+  }).sort((a, b) => a.hi - b.hi);
+
+  $('#rank-unit-body').innerHTML = rows.map((r, i) => `
+    <tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
+      <td>${medal(i)}</td>
+      <td>${r.p.name}</td>
+      <td>${r.p.currency} ${r.p.icon}</td>
+      <td class="muted">${nt(r.lo, r.p.decimals)}</td>
+      <td class="best">${nt(r.hi, r.p.decimals)}</td>
+    </tr>`).join('');
+}
+
+
+/* ---------- 綜合排行：每則花費 ---------- */
+function renderReplyRank(mode) {
+  const rows = PLATFORMS.filter(p => p.models.length).map(p => {
+    const ch = rankChannel(p);
+    const costs = p.models.map(costOf);
+    const tokens = mode === 'low' ? Math.min(...costs) : Math.max(...costs);
+    return { p, tokens, lo: tokens * unitOf(minPlan(ch)), hi: tokens * unitOf(maxPlan(ch)) };
+  }).sort((a, b) => a.hi - b.hi);
+
+  $(`#rank-${mode}-body`).innerHTML = rows.map((r, i) => `
+    <tr class="${i < 3 ? 'rank-' + (i + 1) : ''}">
+      <td>${medal(i)}</td>
+      <td>${r.p.name}</td>
+      <td>${r.tokens}</td>
+      <td class="muted">${nt(r.lo)}</td>
+      <td class="best">${nt(r.hi)}</td>
+    </tr>`).join('');
+}
+
+function renderExcludedNote() {
+  const ex = PLATFORMS.filter(p => !p.models.length).map(p => p.name);
+  $('#rank-excluded').textContent = ex.length ? `※ ${ex.join('、')} 各模型依用量計價，不列入此排行` : '';
+}
+
+
+/* ---------- 各平台詳情 ---------- */
+function platformHTML(p, active) {
+  const ch = rankChannel(p);
+  const costs = p.models.map(costOf);
+  const uHi = unitOf(maxPlan(ch));
+  const multi = p.channels.length > 1;
+
+  // 購買管道（每家介面統一，只有一種管道的就不能切換）
+  const switcher = `
+    <div class="pc-tabs">
+      ${p.channels.map((c, i) => `
+        <button class="pc-ch" data-pid="${p.id}" data-ch="${i}" ${multi ? '' : 'disabled'}>
+          ${c.label}${multi && c.rank ? '<small>排行採用</small>' : ''}
+        </button>`).join('')}
+    </div>`;
+
+  // 快速帶入
+  const quick = costs.length ? `
+    <div class="pc-quick-row">
+      <span>快速帶入：</span>
+      ${[...new Set(costs)].map(c => `<button type="button" class="pc-quick" data-v="${c}">${c}</button>`).join('')}
+    </div>` : '';
+
+  // 會員連結（沒有會員就不顯示）
+  const memberLink = hasMember(p)
+    ? `<button type="button" class="goto-member" data-pid="${p.id}">查看 ${p.name} 的會員 / 月卡方案 →</button>`
+    : '';
+
+  return `
+  <div class="platform-panel ${active ? 'active' : ''}" id="panel-${p.id}">
+
+    <!-- 標題（置中） -->
+    <div class="pc-head">
+      <div class="pc-title">
+        <span class="pc-name">${p.name}</span>
+        <span class="pc-cur">${p.icon} ${p.currency}</span>
+      </div>
+      ${p.tags.length ? `<div class="pc-tags">${p.tags.map(t => `<span class="pc-tag">${noEmoji(t)}</span>`).join('')}</div>` : ''}
+    </div>
+
+    <!-- 重點摘要 -->
+    <div class="pc-sec">
+      <div class="pc-h">重點摘要</div>
+      <p class="pc-h-hint">以排行採用的「${ch.label}」計算・底色對應下方表格</p>
+      <div class="pc-boxes">
+        <div class="pc-box c-unit"><span>最大單單價</span><b>${nt(uHi, p.decimals)}</b></div>
+        <div class="pc-box ${costs.length ? 'c-low' : ''}"><span>最便宜模型／則</span><b>${costs.length ? nt(Math.min(...costs) * uHi) : '依用量'}</b></div>
+        <div class="pc-box ${costs.length ? 'c-high' : ''}"><span>最豪華模型／則</span><b>${costs.length ? nt(Math.max(...costs) * uHi) : '依用量'}</b></div>
+      </div>
+    </div>
+
+    <!-- 購買管道 + 連動區 -->
+    <div class="pc-sec">
+      <div class="pc-h">購買管道</div>
+      <p class="pc-h-hint">${multi ? '點選切換，下方計算器、每則花費、儲值方案會一起變動' : '此平台只有一種購買管道'}</p>
+      ${switcher}
+
+      <div class="pc-linked">
+        <p class="pc-linked-hint">↓ 以下內容皆依「<b data-slot="chname"></b>」計算</p>
+
+        <div class="pc-calc">
+          <div class="pc-calc-title">🔢 手動計算器</div>
+          <label class="pc-calc-row">
+            每則消耗
+            <input type="number" min="0" step="1" inputmode="numeric"
+                   value="${costs.length ? Math.min(...costs) : 10}" data-slot="calc-in">
+            ${p.currency}
+          </label>
+          ${quick}
+          <div class="pc-stats pc-calc-out" data-slot="calc-out"></div>
+          <p class="footnote">※ 可輸入任意數字；「$100 約可聊」以最大單單價換算</p>
+        </div>
+
+        <div class="pc-divider"></div>
+
+        <div class="pc-grid">
+          <div>
+            <div class="pc-sub">每則回覆花費</div>
+            <div data-slot="reply"></div>
+          </div>
+          <div>
+            <div class="pc-sub">儲值方案</div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>${p.currency}</th><th>台幣</th><th>單價</th></tr></thead>
+                <tbody data-slot="plans"></tbody>
+              </table>
+            </div>
+            <p class="footnote" data-slot="chnote"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 備註 -->
+    ${p.notes.length || memberLink ? `
+    <div class="pc-sec pc-notes">
+      ${p.notes.map(n => `<p class="footnote">※ ${n}</p>`).join('')}
+      ${memberLink}
+    </div>` : ''}
+  </div>`;
+}
+
+// 切換購買管道：重畫方案表、每則花費、計算器
+function renderChannel(p, idx) {
+  const panel = document.getElementById('panel-' + p.id);
+  const ch = p.channels[idx];
+  panel.dataset.ch = idx;
+
+  $$('.pc-ch', panel).forEach(b => b.classList.toggle('active', +b.dataset.ch === idx));
+  $('[data-slot="chname"]', panel).textContent = ch.label;
+  $('[data-slot="chnote"]', panel).textContent = ch.note ? '※ ' + ch.note : '';
+
+  const isRank = ch === rankChannel(p);   // 目前選的是「排行採用」的管道才上底色
+  const lo = minPlan(ch), hi = maxPlan(ch);
+  const uLo = unitOf(lo), uHi = unitOf(hi);
+
+  // 儲值方案：最大單那格 🟠
+  $('[data-slot="plans"]', panel).innerHTML = ch.plans.map(pl => `
+    <tr>
+      <td>${num(pl[0])}${pl[2] ? ` <small>（${pl[2]}）</small>` : ''}</td>
+      <td>$${num(pl[1])}</td>
+      <td class="${isRank && pl === hi ? 'c-unit' : ''}">${nt(unitOf(pl), p.decimals)}</td>
+    </tr>`).join('');
+
+  // 每則回覆花費：最便宜 🟢、最豪華 🟣（最大單購買欄）
+  let html;
+  if (p.models.length) {
+    const costs = p.models.map(costOf);
+    const minC = Math.min(...costs), maxC = Math.max(...costs);
+    html = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>每則${p.currency}</th><th>最小額購買</th><th>最大單購買</th></tr></thead>
+          <tbody>
+            ${p.models.map(m => {
+              const c = costOf(m), n = noteOf(m);
+              const color = !isRank ? '' : c === minC ? 'c-low' : c === maxC ? 'c-high' : '';
+              return `
+                <tr data-cost="${c}">
+                  <td>${c}${n ? ` <small>${n}</small>` : ''}</td>
+                  <td class="cost-min">${nt(c * uLo)}</td>
+                  <td class="${color}">${nt(c * uHi)}</td>
+                </tr>`;
+            }).join('')}
+            ${p.flexRow ? `<tr><td colspan="3"><small>${p.flexRow}</small></td></tr>` : ''}
+          </tbody>
+        </table>
+      </div>`;
+  } else {
+    html = `<p class="pc-empty">${p.flexRow || '依用量計價'}，請使用上方手動計算器</p>`;
+  }
+  html += `
+    <p class="footnote">
+      ※ 最小額購買 = $${num(lo[1])} 方案<br>
+      ※ 最大單購買 = $${num(hi[1])} 方案
+    </p>`;
+  $('[data-slot="reply"]', panel).innerHTML = html;
+
+  updateCalc(p);
+}
+
+// 手動計算器
+function updateCalc(p) {
+  const panel = document.getElementById('panel-' + p.id);
+  const ch = p.channels[+panel.dataset.ch];
+  const v = parseFloat($('[data-slot="calc-in"]', panel).value) || 0;
+  const out = $('[data-slot="calc-out"]', panel);
+
+  $$('[data-cost]', panel).forEach(r => r.classList.toggle('pc-hit', +r.dataset.cost === v));
+  $$('.pc-quick', panel).forEach(b => b.classList.toggle('on', +b.dataset.v === v));
+
+  if (v <= 0) {
+    out.innerHTML = `<div class="pc-stat"><span>請輸入每則消耗的${p.currency}數量</span></div>`;
+    return;
+  }
+  const lo = v * unitOf(minPlan(ch));
+  const hi = v * unitOf(maxPlan(ch));
+  out.innerHTML = `
+    <div class="pc-stat"><span>最小額購買</span><b>${nt(lo)}</b></div>
+    <div class="pc-stat"><span>最大單購買</span><b>${nt(hi)}</b></div>
+    <div class="pc-stat"><span>$100 約可聊</span><b>${Math.floor(100 / hi)} 則</b></div>`;
+}
+
+function renderPlatforms() {
+  $('#platform-tabs').innerHTML = PLATFORMS.map((p, i) =>
+    `<button class="ptab ${i === 0 ? 'active' : ''}" data-platform="${p.id}">${p.name}</button>`
+  ).join('');
+  $('#platform-panels').innerHTML = PLATFORMS.map((p, i) => platformHTML(p, i === 0)).join('');
+  PLATFORMS.forEach(p => renderChannel(p, p.channels.indexOf(rankChannel(p))));
+}
+
+
+/* ---------- 會員方案 ---------- */
+function renderMembers() {
+  const has  = PLATFORMS.filter(hasMember);
+  const none = PLATFORMS.filter(p => !hasMember(p));
+
+  // 平台選單
+  $('#member-tabs').innerHTML = has.map((p, i) =>
+    `<button class="ptab mtab ${i === 0 ? 'active' : ''}" data-pid="${p.id}">${p.name}</button>`
+  ).join('');
+
+  // 各平台的會員內容
+  $('#member-panels').innerHTML = has.map((p, i) => {
+    const multi = p.members.length > 1;
+    return `
+    <div class="member-panel ${i === 0 ? 'active' : ''}" id="member-${p.id}">
+
+      <div class="pc-head" style="border-bottom:none; padding-bottom:4px">
+        <div class="pc-title">
+          <span class="pc-name">${p.name}</span>
+          <span class="pc-cur">${p.icon} ${p.currency}</span>
+        </div>
+      </div>
+      <p class="pc-h-hint" style="text-align:center">
+        ${multi ? `共 ${p.members.length} 種方案，點選切換` : '此平台只有一種方案'}
+      </p>
+
+      <!-- 方案分頁（只有一種的不能點） -->
+      <div class="pc-tabs">
+        ${p.members.map((m, j) => `
+          <button class="pc-ch pc-mt ${j === 0 ? 'active' : ''}" data-pid="${p.id}" data-i="${j}" ${multi ? '' : 'disabled'}>
+            ${m.name}
+          </button>`).join('')}
+      </div>
+
+      <!-- 方案內容 -->
+      ${p.members.map((m, j) => `
+        <div class="pc-mplan ${j === 0 ? 'active' : ''}" data-i="${j}">
+          <div class="pc-mprice">${m.price}</div>
+          <ul>${m.items.map(it => `<li>${it}</li>`).join('')}</ul>
+          ${m.note ? `<p class="footnote">※ ${m.note}</p>` : ''}
+        </div>`).join('')}
+    </div>`;
+  }).join('');
+
+  $('#member-none').textContent = none.length
+    ? `※ 無會員 / 月卡方案的平台：${none.map(p => p.name).join('、')}` : '';
+}
+
+// 切換同一平台內的會員方案
+function showPlan(pid, i) {
+  const box = document.getElementById('member-' + pid);
+  $$('.pc-mt', box).forEach(b => b.classList.toggle('active', +b.dataset.i === i));
+  $$('.pc-mplan', box).forEach(el => el.classList.toggle('active', +el.dataset.i === i));
+}
+
+// 切換到指定平台的會員方案
+function showMember(id) {
+  $$('.mtab').forEach(b => b.classList.toggle('active', b.dataset.pid === id));
+  $$('.member-panel').forEach(p => p.classList.toggle('active', p.id === 'member-' + id));
+}
+
+
+/* ---------- 快速計算 ---------- */
+const QC = { pid: PLATFORMS[0].id, ch: 0, plan: 0, qty: 1, cost: null, own: 0, perDay: 0 };
+QC.ch = PLATFORMS[0].channels.indexOf(rankChannel(PLATFORMS[0]));
+
+function renderQuick() {
+  const p = byId(QC.pid);
+  const ch = p.channels[QC.ch];
+  const costs = [...new Set(p.models.map(costOf))];
+  const multi = p.channels.length > 1;
+  QC.plan = Math.min(QC.plan, ch.plans.length - 1);
+  if (QC.cost === null) QC.cost = costs.length ? Math.min(...costs) : 0;
+
+  // ① 平台按鈕（在說明文字上方）
+  $('#qc-platforms').innerHTML = PLATFORMS.map(x => `
+    <button class="ptab qc-p ${x.id === QC.pid ? 'active' : ''}" data-pid="${x.id}">${x.name}</button>`).join('');
+
+  // ②～⑤
+  $('#qc').innerHTML = `
+    <div class="qc-step">
+      <div class="qc-h">② 購買管道</div>
+      <div class="qc-row">
+        ${p.channels.map((c, i) => `
+          <button class="ptab qc-c ${i === QC.ch ? 'active' : ''}" data-i="${i}" ${multi ? '' : 'disabled'}>${c.label}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="qc-step">
+      <div class="qc-h">③ 選擇方案</div>
+      <div class="qc-plans">
+        ${ch.plans.map((pl, i) => `
+          <button class="qc-plan ${i === QC.plan ? 'active' : ''}" data-i="${i}">
+            <b>${num(pl[0])} ${p.currency}</b>
+            <small>$${num(pl[1])}</small>
+          </button>`).join('')}
+      </div>
+      <div class="qc-qty">
+        購買數量
+        <button type="button" class="qc-minus">−</button>
+        <b>${QC.qty}</b>
+        <button type="button" class="qc-plus">＋</button>
+        份
+      </div>
+      <p class="pc-h-hint" style="margin:8px 0 0">※ 數量調成 0，就只計算手邊已有的${p.currency}</p>
+    </div>
+
+    <div class="qc-step">
+      <div class="qc-h">④ 每則消耗</div>
+      <label class="pc-calc-row">
+        每則消耗
+        <input type="number" min="0" step="1" inputmode="numeric" id="qc-cost" value="${QC.cost || ''}">
+        ${p.currency}
+      </label>
+      ${costs.length ? `
+        <div class="pc-quick-row">
+          <span>快速帶入：</span>
+          ${costs.map(c => `<button type="button" class="pc-quick qc-m" data-v="${c}">${c}</button>`).join('')}
+        </div>
+        <p class="pc-h-hint" style="margin:8px 0 0">※ 也可以直接在輸入框手動輸入任意${p.currency}數量</p>` : `
+        <p class="pc-h-hint" style="margin:10px 0 0">※ 此平台依用量計價，請直接在輸入框手動輸入每則大約消耗的${p.currency}數量</p>`}
+    </div>
+
+    <div class="qc-step" style="border-bottom:none">
+      <div class="qc-h">⑤ 其他（選填）</div>
+      <label class="pc-calc-row">
+        手邊已有
+        <input type="number" min="0" step="1" inputmode="numeric" id="qc-own" value="${QC.own || ''}">
+        ${p.currency}
+      </label>
+      <label class="pc-calc-row" style="margin-top:12px">
+        每天大約聊
+        <input type="number" min="0" step="1" inputmode="numeric" id="qc-day" value="${QC.perDay || ''}">
+        則
+      </label>
+    </div>
+
+    <div class="qc-result" id="qc-result"></div>`;
+
+  renderQuickResult();
+}
+
+// 只更新結果（輸入數字時用，避免輸入框失去焦點）
+function renderQuickResult() {
+  const p = byId(QC.pid);
+  const pl = p.channels[QC.ch].plans[QC.plan];
+  const bought = pl[0] * QC.qty;
+  const money  = pl[1] * QC.qty;
+  const total  = bought + QC.own;
+  const u = unitOf(pl);
+  const cur = p.currency;
+
+  $$('#qc .qc-m').forEach(b => b.classList.toggle('on', +b.dataset.v === QC.cost));
+
+  const box = $('#qc-result');
+  if (!(QC.cost > 0)) {
+    box.innerHTML = `<p class="qc-empty">請輸入每則消耗的${cur}數量</p>`;
+    return;
+  }
+  if (total <= 0) {
+    box.innerHTML = `<p class="qc-empty">請選擇購買數量，或輸入手邊已有的${cur}</p>`;
+    return;
+  }
+
+  // 說明文字：花多少買多少 ＋ 手邊已有 ＝ 共多少
+  const parts = [];
+  if (QC.qty > 0) parts.push(`花 <b>$${num(money)}</b> 買 <b>${num(bought)}</b>`);
+  if (QC.own > 0) parts.push(`手邊已有 <b>${num(QC.own)}</b>`);
+  const sum = parts.length > 1
+    ? `${parts.join(' ＋ ')} ＝ 共 <b>${num(total)}</b> ${cur}`
+    : `${parts[0]} ${cur}`;
+
+  const replies = Math.floor(total / QC.cost);
+  const days = QC.perDay > 0 ? Math.floor(replies / QC.perDay) : null;
+
+  box.innerHTML = `
+    <div class="qc-summary">${sum}<br>每則消耗 <b>${QC.cost}</b> ${cur}</div>
+    <div class="qc-big">約可聊<strong>${num(replies)}</strong>則</div>
+    <div class="pc-stats">
+      <div class="pc-stat"><span>每則花費</span><b>${QC.qty > 0 ? nt(u * QC.cost) : '—'}</b></div>
+      <div class="pc-stat"><span>${cur}單價</span><b>${QC.qty > 0 ? nt(u, p.decimals) : '—'}</b></div>
+      <div class="pc-stat"><span>可用天數</span><b>${days !== null ? num(days) + ' 天' : '—'}</b></div>
+    </div>`;
+}
+
+// 快速計算的按鈕
+function handleQuick(t) {
+  const d = t.dataset;
+  if (t.matches('.qc-p')) {
+    const p = byId(d.pid);
+    Object.assign(QC, { pid: d.pid, ch: p.channels.indexOf(rankChannel(p)), plan: 0, qty: 1, cost: null, own: 0 });
+    renderQuick();
+  }
+  if (t.matches('.qc-c'))     { QC.ch = +d.i; renderQuick(); }
+  if (t.matches('.qc-plan'))  { QC.plan = +d.i; renderQuick(); }
+  if (t.matches('.qc-minus')) { QC.qty = Math.max(0, QC.qty - 1); renderQuick(); }
+  if (t.matches('.qc-plus'))  { QC.qty = Math.min(99, QC.qty + 1); renderQuick(); }
+  if (t.matches('.qc-m'))     { QC.cost = +d.v; $('#qc-cost').value = d.v; renderQuickResult(); }
+}
+
+
+/* ---------- 切換事件 ---------- */
+function switchGroup(btnSel, panelSel, clicked, targetId) {
+  $$(btnSel).forEach(b => b.classList.remove('active'));
+  $$(panelSel).forEach(p => p.classList.remove('active'));
+  clicked.classList.add('active');
+  document.getElementById(targetId).classList.add('active');
+}
+
+// 切換書籤分頁，並捲回分頁按鈕位置
+function goSub(name) {
+  switchGroup('.bookmark-tab', '.sub-panel', $(`.bookmark-tab[data-sub="${name}"]`), 'sub-' + name);
+  $('.bookmark-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+
+  // 快速計算的按鈕（要放最前面）
+  if (t.closest('#sub-calc')) { handleQuick(t); return; }
+
+  // 會員分頁（要放在 .ptab、.pc-ch 判斷之前）
+  if (t.matches('.mtab'))  { showMember(t.dataset.pid); return; }
+  if (t.matches('.pc-mt')) { showPlan(t.dataset.pid, +t.dataset.i); return; }
+
+  if (t.matches('.bookmark-tab'))        switchGroup('.bookmark-tab', '.sub-panel', t, 'sub-' + t.dataset.sub);
+  if (t.matches('.pill-tab'))            switchGroup('.pill-tab', '.rank-panel', t, 'rank-' + t.dataset.rank);
+  if (t.matches('.toggle-btn'))          switchGroup('.toggle-btn', '.toggle-panel', t, 'toggle-' + t.dataset.toggle);
+  if (t.matches('.platform-tabs .ptab')) switchGroup('.platform-tabs .ptab', '.platform-panel', t, 'panel-' + t.dataset.platform);
+  if (t.matches('.pc-ch'))               renderChannel(byId(t.dataset.pid), +t.dataset.ch);
+  if (t.matches('.goto-detail'))         goSub('detail');
+  if (t.matches('.goto-member'))         { goSub('member'); showMember(t.dataset.pid); }
+  if (t.matches('.pc-quick')) {
+    const panel = panelOf(t);
+    $('[data-slot="calc-in"]', panel).value = t.dataset.v;
+    updateCalc(pOfPanel(panel));
+  }
+});
+
+document.addEventListener('input', e => {
+  // 快速計算
+  if (e.target.id === 'qc-cost') { QC.cost   = parseFloat(e.target.value) || 0; renderQuickResult(); return; }
+  if (e.target.id === 'qc-own')  { QC.own    = parseFloat(e.target.value) || 0; renderQuickResult(); return; }
+  if (e.target.id === 'qc-day')  { QC.perDay = parseFloat(e.target.value) || 0; renderQuickResult(); return; }
+
+  // 各平台詳情的手動計算器
+  if (!e.target.matches('[data-slot="calc-in"]')) return;
+  updateCalc(pOfPanel(panelOf(e.target)));
+});
+
+
+/* ---------- 啟動 ---------- */
+renderUnitRank();
+renderReplyRank('low');
+renderReplyRank('high');
+renderExcludedNote();
+renderPlatforms();
+renderMembers();
+renderQuick();
+</script>
 
 </body>
 </html>
