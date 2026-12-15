@@ -226,25 +226,44 @@
 
     .qc-step .pc-calc-row, .qc-step .pc-quick-row { justify-content: flex-start; }
 
-    .qc-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-width: 640px; }
+    /* 方案卡片（可多選、各自數量） */
+    .qc-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-width: 680px; }
     .qc-plan {
-      background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px;
-      font: inherit; color: var(--ink); line-height: 1.5; cursor: pointer; transition: .15s;
+      background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px 6px;
+      color: var(--ink); line-height: 1.5; text-align: center; transition: .15s;
     }
     .qc-plan b { display: block; font-size: 14px; }
     .qc-plan small { font-size: 12px; color: var(--ink-soft); }
-    .qc-plan:hover { border-color: var(--accent-line); }
     .qc-plan.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
     .qc-plan.active small { color: var(--accent); }
 
-    .qc-qty { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--ink); }
-    .qc-qty button {
-      width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
-      border: 1px solid var(--accent-line); background: #fff; color: var(--accent); font-size: 16px;
+    /* 卡片裡的 − 數量 ＋ */
+    .qc-stepper { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; }
+    .qc-stepper button {
+      width: 26px; height: 26px; padding: 0; border-radius: 50%; cursor: pointer; line-height: 1;
+      border: 1px solid var(--accent-line); background: #fff; color: var(--accent); font-size: 15px;
     }
-    .qc-qty button:hover { background: var(--accent-soft); }
-    .qc-qty b { min-width: 24px; text-align: center; font-size: 16px; color: var(--accent); }
+    .qc-stepper button:hover { background: var(--accent-soft); }
+    .qc-stepper span { min-width: 18px; font-size: 14px; font-weight: 700; color: var(--accent); }
+    .qc-plan:not(.active) .qc-stepper span { color: var(--ink-soft); font-weight: 400; }
 
+    /* 購買管道按鈕上的已選數量 */
+    .qc-ch-count { font-size: 11px; margin-left: 2px; }
+
+    /* 已選方案清單 */
+    .qc-cart {
+      max-width: 480px; margin: 16px auto 0; padding: 10px 14px; text-align: left;
+      border: 1px dashed var(--accent-line); border-radius: 12px; font-size: 13px; color: var(--ink);
+    }
+    .qc-cart-title { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 4px; }
+    .qc-clear {
+      background: none; border: none; padding: 0; cursor: pointer; font: inherit;
+      font-size: 12px; font-weight: 400; color: var(--ink-soft); text-decoration: underline;
+    }
+    .qc-cart-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+    .qc-cart-row + .qc-cart-row { border-top: 1px solid var(--line); }
+    .qc-cart-row small { color: var(--ink-soft); }
+    .qc-cart-total { font-weight: 700; color: var(--accent); border-top: 1px solid var(--accent-line) !important; }
     .qc-result {
       max-width: 520px; margin: 24px auto 0; padding: 20px 16px 16px; text-align: center;
       background: var(--accent-soft); border: 2px dashed var(--accent-line); border-radius: 20px;
@@ -326,10 +345,12 @@
 
       /* --- 快速計算 --- */
       .qc-step { padding: 18px 0; }
-      .qc-plans { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+      .qc-plans { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
       .qc-plan b { font-size: 13px; }
       .qc-plan small { font-size: 11px; }
-      .qc-qty { font-size: 13px; }
+      .qc-stepper { gap: 6px; }
+      .qc-stepper button { width: 24px; height: 24px; font-size: 14px; }
+      .qc-cart { font-size: 12px; padding: 8px 10px; }
       .qc-big strong { font-size: 28px; }
 
       /* --- 訂閱方案 --- */
@@ -1104,48 +1125,96 @@ function showMember(id) {
 
 
 /* ---------- 快速計算 ---------- */
-const QC = { pid: PLATFORMS[0].id, ch: 0, plan: 0, qty: 1, cost: null, own: 0, perDay: 0 };
+// cart：已選方案，格式 { '管道編號-方案編號': 數量 }，例如 { '1-0': 2 }
+const QC = { pid: PLATFORMS[0].id, ch: 0, cart: {}, cost: null, own: 0, perDay: 0 };
 QC.ch = PLATFORMS[0].channels.indexOf(rankChannel(PLATFORMS[0]));
+QC.cart = { [`${QC.ch}-0`]: 1 };
+
+// 取出已選的方案清單
+function cartItems(p) {
+  return Object.entries(QC.cart)
+    .filter(([, q]) => q > 0)
+    .map(([k, q]) => {
+      const [c, i] = k.split('-').map(Number);
+      return { c, i, q, ch: p.channels[c], pl: p.channels[c].plans[i] };
+    })
+    .sort((a, b) => a.c - b.c || a.i - b.i);
+}
+
+// 某個購買管道已選幾份
+function chCount(c) {
+  return Object.entries(QC.cart)
+    .filter(([k, q]) => q > 0 && +k.split('-')[0] === c)
+    .reduce((s, [, q]) => s + q, 0);
+}
 
 function renderQuick() {
   const p = byId(QC.pid);
   const ch = p.channels[QC.ch];
+  const cur = p.currency;
   const costs = [...new Set(p.models.map(costOf))];
   const multi = p.channels.length > 1;
-  QC.plan = Math.min(QC.plan, ch.plans.length - 1);
   if (QC.cost === null) QC.cost = costs.length ? Math.min(...costs) : 0;
 
-  // ① 平台按鈕（在說明文字上方）
+  const items  = cartItems(p);
+  const bought = items.reduce((s, it) => s + it.pl[0] * it.q, 0);
+  const money  = items.reduce((s, it) => s + it.pl[1] * it.q, 0);
+
+  // ① 平台按鈕
   $('#qc-platforms').innerHTML = PLATFORMS.map(x => `
     <button class="ptab qc-p ${x.id === QC.pid ? 'active' : ''}" data-pid="${x.id}">${x.name}</button>`).join('');
+
+  // 已選方案清單
+  const cart = items.length ? `
+    <div class="qc-cart">
+      <div class="qc-cart-title">已選方案 <button type="button" class="qc-clear">清空</button></div>
+      ${items.map(it => `
+        <div class="qc-cart-row">
+          <span>${multi ? `<small>${it.ch.label}｜</small>` : ''}${num(it.pl[0])} ${cur} × ${it.q}</span>
+          <span>$${num(it.pl[1] * it.q)}</span>
+        </div>`).join('')}
+      <div class="qc-cart-row qc-cart-total">
+        <span>合計 ${num(bought)} ${cur}</span>
+        <span>$${num(money)}</span>
+      </div>
+    </div>` : `
+    <p class="pc-h-hint" style="margin:12px 0 0">※ 不選任何方案，就只計算手邊已有的${cur}</p>`;
 
   // ②～⑤
   $('#qc').innerHTML = `
     <div class="qc-step">
       <div class="qc-h">② 購買管道</div>
       <div class="qc-row">
-        ${p.channels.map((c, i) => `
-          <button class="ptab qc-c ${i === QC.ch ? 'active' : ''}" data-i="${i}" ${multi ? '' : 'disabled'}>${c.label}</button>`).join('')}
+        ${p.channels.map((c, i) => {
+          const n = chCount(i);
+          return `
+          <button class="ptab qc-c ${i === QC.ch ? 'active' : ''}" data-i="${i}" ${multi ? '' : 'disabled'}>
+            ${c.label}${n ? `<span class="qc-ch-count">（${n}）</span>` : ''}
+          </button>`;
+        }).join('')}
       </div>
     </div>
 
     <div class="qc-step">
       <div class="qc-h">③ 選擇方案</div>
+      <p class="pc-h-hint">可以多選，也可以同一方案買很多份${multi ? '；切換購買管道後，已選的方案會保留' : ''}</p>
       <div class="qc-plans">
-        ${ch.plans.map((pl, i) => `
-          <button class="qc-plan ${i === QC.plan ? 'active' : ''}" data-i="${i}">
-            <b>${num(pl[0])} ${p.currency}</b>
+        ${ch.plans.map((pl, i) => {
+          const k = `${QC.ch}-${i}`;
+          const q = QC.cart[k] || 0;
+          return `
+          <div class="qc-plan ${q > 0 ? 'active' : ''}">
+            <b>${num(pl[0])} ${cur}</b>
             <small>$${num(pl[1])}</small>
-          </button>`).join('')}
+            <div class="qc-stepper">
+              <button type="button" class="qc-minus" data-k="${k}">−</button>
+              <span>${q}</span>
+              <button type="button" class="qc-plus" data-k="${k}">＋</button>
+            </div>
+          </div>`;
+        }).join('')}
       </div>
-      <div class="qc-qty">
-        購買數量
-        <button type="button" class="qc-minus">−</button>
-        <b>${QC.qty}</b>
-        <button type="button" class="qc-plus">＋</button>
-        份
-      </div>
-      <p class="pc-h-hint" style="margin:8px 0 0">※ 數量調成 0，就只計算手邊已有的${p.currency}</p>
+      ${cart}
     </div>
 
     <div class="qc-step">
@@ -1153,15 +1222,15 @@ function renderQuick() {
       <label class="pc-calc-row">
         每則消耗
         <input type="number" min="0" step="1" inputmode="numeric" id="qc-cost" value="${QC.cost || ''}">
-        ${p.currency}
+        ${cur}
       </label>
       ${costs.length ? `
         <div class="pc-quick-row">
           <span>快速帶入：</span>
           ${costs.map(c => `<button type="button" class="pc-quick qc-m" data-v="${c}">${c}</button>`).join('')}
         </div>
-        <p class="pc-h-hint" style="margin:8px 0 0">※ 也可以直接在輸入框手動輸入任意${p.currency}數量</p>` : `
-        <p class="pc-h-hint" style="margin:10px 0 0">※ 此平台依用量計價，請直接在輸入框手動輸入每則大約消耗的${p.currency}數量</p>`}
+        <p class="pc-h-hint" style="margin:8px 0 0">※ 也可以直接在輸入框手動輸入任意${cur}數量</p>` : `
+        <p class="pc-h-hint" style="margin:10px 0 0">※ 此平台依用量計價，請直接在輸入框手動輸入每則大約消耗的${cur}數量</p>`}
     </div>
 
     <div class="qc-step" style="border-bottom:none">
@@ -1169,7 +1238,7 @@ function renderQuick() {
       <label class="pc-calc-row">
         手邊已有
         <input type="number" min="0" step="1" inputmode="numeric" id="qc-own" value="${QC.own || ''}">
-        ${p.currency}
+        ${cur}
       </label>
       <label class="pc-calc-row" style="margin-top:12px">
         每天大約聊
@@ -1186,12 +1255,13 @@ function renderQuick() {
 // 只更新結果（輸入數字時用，避免輸入框失去焦點）
 function renderQuickResult() {
   const p = byId(QC.pid);
-  const pl = p.channels[QC.ch].plans[QC.plan];
-  const bought = pl[0] * QC.qty;
-  const money  = pl[1] * QC.qty;
-  const total  = bought + QC.own;
-  const u = unitOf(pl);
   const cur = p.currency;
+  const items  = cartItems(p);
+  const bought = items.reduce((s, it) => s + it.pl[0] * it.q, 0);
+  const money  = items.reduce((s, it) => s + it.pl[1] * it.q, 0);
+  const total  = bought + QC.own;
+  const u = bought > 0 ? money / bought : 0;               // 平均單價
+  const mixed = items.length > 1;                          // 是否混買
 
   $$('#qc .qc-m').forEach(b => b.classList.toggle('on', +b.dataset.v === QC.cost));
 
@@ -1201,13 +1271,13 @@ function renderQuickResult() {
     return;
   }
   if (total <= 0) {
-    box.innerHTML = `<p class="qc-empty">請選擇購買數量，或輸入手邊已有的${cur}</p>`;
+    box.innerHTML = `<p class="qc-empty">請選擇方案，或輸入手邊已有的${cur}</p>`;
     return;
   }
 
   // 說明文字：花多少買多少 ＋ 手邊已有 ＝ 共多少
   const parts = [];
-  if (QC.qty > 0) parts.push(`花 <b>$${num(money)}</b> 買 <b>${num(bought)}</b>`);
+  if (bought > 0) parts.push(`花 <b>$${num(money)}</b> 買 <b>${num(bought)}</b>`);
   if (QC.own > 0) parts.push(`手邊已有 <b>${num(QC.own)}</b>`);
   const sum = parts.length > 1
     ? `${parts.join(' ＋ ')} ＝ 共 <b>${num(total)}</b> ${cur}`
@@ -1220,8 +1290,8 @@ function renderQuickResult() {
     <div class="qc-summary">${sum}<br>每則消耗 <b>${QC.cost}</b> ${cur}</div>
     <div class="qc-big">約可聊<strong>${num(replies)}</strong>則</div>
     <div class="pc-stats">
-      <div class="pc-stat"><span>每則花費</span><b>${QC.qty > 0 ? nt(u * QC.cost) : '—'}</b></div>
-      <div class="pc-stat"><span>${cur}單價</span><b>${QC.qty > 0 ? nt(u, p.decimals) : '—'}</b></div>
+      <div class="pc-stat"><span>${mixed ? '平均每則花費' : '每則花費'}</span><b>${bought > 0 ? nt(u * QC.cost) : '—'}</b></div>
+      <div class="pc-stat"><span>${mixed ? '平均' : ''}${cur}單價</span><b>${bought > 0 ? nt(u, p.decimals) : '—'}</b></div>
       <div class="pc-stat"><span>可用天數</span><b>${days !== null ? num(days) + ' 天' : '—'}</b></div>
     </div>`;
 }
@@ -1229,18 +1299,35 @@ function renderQuickResult() {
 // 快速計算的按鈕
 function handleQuick(t) {
   const d = t.dataset;
+
+  // 換平台：清空已選、預設選排行管道的第一個方案 1 份
   if (t.matches('.qc-p')) {
     const p = byId(d.pid);
-    Object.assign(QC, { pid: d.pid, ch: p.channels.indexOf(rankChannel(p)), plan: 0, qty: 1, cost: null, own: 0 });
+    const c = p.channels.indexOf(rankChannel(p));
+    Object.assign(QC, { pid: d.pid, ch: c, cart: { [`${c}-0`]: 1 }, cost: null, own: 0 });
     renderQuick();
   }
-  if (t.matches('.qc-c'))     { QC.ch = +d.i; renderQuick(); }
-  if (t.matches('.qc-plan'))  { QC.plan = +d.i; renderQuick(); }
-  if (t.matches('.qc-minus')) { QC.qty = Math.max(0, QC.qty - 1); renderQuick(); }
-  if (t.matches('.qc-plus'))  { QC.qty = Math.min(99, QC.qty + 1); renderQuick(); }
-  if (t.matches('.qc-m'))     { QC.cost = +d.v; $('#qc-cost').value = d.v; renderQuickResult(); }
-}
 
+  // 換購買管道（已選的保留）
+  if (t.matches('.qc-c')) { QC.ch = +d.i; renderQuick(); }
+
+  // 方案數量 ＋ / −
+  if (t.matches('.qc-plus')) {
+    QC.cart[d.k] = Math.min(99, (QC.cart[d.k] || 0) + 1);
+    renderQuick();
+  }
+  if (t.matches('.qc-minus')) {
+    const q = (QC.cart[d.k] || 0) - 1;
+    if (q > 0) QC.cart[d.k] = q; else delete QC.cart[d.k];
+    renderQuick();
+  }
+
+  // 清空已選方案
+  if (t.matches('.qc-clear')) { QC.cart = {}; renderQuick(); }
+
+  // 快速帶入每則消耗
+  if (t.matches('.qc-m')) { QC.cost = +d.v; $('#qc-cost').value = d.v; renderQuickResult(); }
+}
 
 /* ---------- 切換事件 ---------- */
 function switchGroup(btnSel, panelSel, clicked, targetId) {
