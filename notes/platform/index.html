@@ -203,7 +203,7 @@
     .pc-notes .footnote { margin: 3px 0; }
     .pc-notes .goto-member { display: inline-block; margin-top: 12px; font-size: 14px; }
 
-    /* ================= 會員方案（置中） ================= */
+    /* ================= 訂閱方案（置中） ================= */
     .pc-mplan:not(.active) { display: none; }
     .pc-mplan { padding-top: 4px; text-align: center; }
     .pc-mprice {
@@ -332,7 +332,7 @@
       .qc-qty { font-size: 13px; }
       .qc-big strong { font-size: 28px; }
 
-      /* --- 會員方案 --- */
+      /* --- 訂閱方案 --- */
       .pc-mprice { font-size: 13px; padding: 4px 14px; }
       .pc-mplan ul { font-size: 13px; }
     }
@@ -383,7 +383,7 @@
             <span class="bt-ico">➕</span><span class="bt-txt">快速計算<span class="bt-long">機</span></span>
           </button>
           <button class="bookmark-tab" data-sub="member">
-            <span class="bt-ico">👑</span><span class="bt-txt">會員方案</span>
+            <span class="bt-ico">👑</span><span class="bt-txt">訂閱方案</span>
           </button>
         </div>
 
@@ -482,7 +482,7 @@
           <div id="qc"></div>
         </div>
 
-        <!-- ▌會員方案 -->
+        <!-- ▌訂閱方案 -->
         <div class="sub-panel" id="sub-member">
           <p class="panel-note">
             ➤ 月卡 / 訂閱方案整理<br>
@@ -502,7 +502,7 @@
       <div class="notice-box">
         <p><strong>⚠️ 注意事項</strong></p>
         <p>・單純列出各種性價比，不代表推薦</p>
-        <p>・月卡 / 會員方案不參與綜合排行</p>
+        <p>・月卡 / 訂閱方案不參與綜合排行</p>
         <p>・花費不等於實際體驗，請按個人需求購買和遊玩</p>
         <p>・每家使用模型不同，請斟酌參考</p>
         <p>・模型便宜與否跟回覆長短不一定成正比</p>
@@ -524,7 +524,7 @@
              沒有固定價（全部依用量）就留空 []
    rank    ：true = 排行榜用這個管道計算（每家只標一個）
    decimals：單價顯示幾位小數（一般 3，鴨答 4）
-   members ：會員方案，沒有就留空 []
+   members ：訂閱方案，沒有就留空 []
    ===================================================================== */
 
 const USD_RATE = 32;   // 美金匯率
@@ -1041,7 +1041,7 @@ function renderPlatforms() {
 }
 
 
-/* ---------- 會員方案 ---------- */
+/* ---------- 訂閱方案 ---------- */
 function renderMembers() {
   const has  = PLATFORMS.filter(hasMember);
   const none = PLATFORMS.filter(p => !hasMember(p));
@@ -1089,14 +1089,14 @@ function renderMembers() {
     ? `※ 無會員 / 月卡方案的平台：${none.map(p => p.name).join('、')}` : '';
 }
 
-// 切換同一平台內的會員方案
+// 切換同一平台內的訂閱方案
 function showPlan(pid, i) {
   const box = document.getElementById('member-' + pid);
   $$('.pc-mt', box).forEach(b => b.classList.toggle('active', +b.dataset.i === i));
   $$('.pc-mplan', box).forEach(el => el.classList.toggle('active', +el.dataset.i === i));
 }
 
-// 切換到指定平台的會員方案
+// 切換到指定平台的訂閱方案
 function showMember(id) {
   $$('.mtab').forEach(b => b.classList.toggle('active', b.dataset.pid === id));
   $$('.member-panel').forEach(p => p.classList.toggle('active', p.id === 'member-' + id));
