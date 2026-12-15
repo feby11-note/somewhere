@@ -267,17 +267,81 @@
     /* 例外：表格區、備註維持靠左（長文字置中不好讀） */
     .pc-grid, .pc-notes { text-align: left; }
     
+    /* ================= 書籤標籤（圖示＋文字） ================= */
+    .bt-ico { margin-right: 4px; }
+
     /* ================= 📱 手機版 ================= */
     @media (max-width: 600px) {
-      .pc-grid { grid-template-columns: 1fr; gap: 20px; }
+
+      /* --- 最上方四個標籤：圖示在上、文字在下、四格等寬 --- */
+      .bookmark-tabs { display: flex !important; gap: 4px !important; padding: 0 !important; }
+      .bookmark-tab {
+        flex: 1 1 0 !important; min-width: 0 !important;
+        display: flex !important; flex-direction: column; align-items: center; gap: 2px;
+        padding: 8px 2px !important; font-size: 12px !important; white-space: nowrap;
+      }
+      .bt-ico { margin-right: 0; font-size: 18px; line-height: 1; }
+      .bt-txt { font-size: 12px; }
+      .bt-long { display: none; }
+
+      /* --- 標題、說明 --- */
+      .hero-title { font-size: 22px !important; }
+      .panel-note { font-size: 13px !important; line-height: 1.7 !important; }
+      .footnote, .pc-foot .footnote { font-size: 12px; }
+      .notice-box { font-size: 12px !important; }
+
+      /* --- 綜合排行 --- */
+      .pill-tabs { gap: 0 18px !important; }
+      .pill-tab { font-size: 14px; padding: 8px 2px !important; }
+      .toggle-btn { font-size: 13px !important; }
+
+      /* --- 表格 --- */
+      .rank-table th, .rank-table td,
+      .data-table th, .data-table td { font-size: 12.5px !important; padding: 8px 4px !important; }
+      .rank-table td:first-child { font-size: 15px !important; }
+
+      /* --- 平台按鈕 --- */
+      .platform-tabs .ptab, .member-tabs .ptab, .qc-row .ptab { font-size: 12px; padding: 4px 10px; }
+
+      /* --- 各平台詳情 --- */
+      .pc-name { font-size: 19px; }
+      .pc-cur  { font-size: 13px; }
+      .pc-h, .qc-h { font-size: 15px; }
+      .pc-sec { padding: 18px 0; }
       .pc-boxes { gap: 6px; }
+      .pc-box { padding: 10px 4px; }
       .pc-box span, .pc-stat span { font-size: 11px; }
       .pc-box b, .pc-stat b { font-size: 16px; }
       .pc-stat { padding: 2px 6px; }
-      .pc-linked { padding-left: 10px; }
       .pc-tabs { gap: 0 16px; }
       .pc-ch { font-size: 14px; }
+      .pc-linked { padding-left: 10px; }
+      .pc-grid { grid-template-columns: 1fr; gap: 20px; }
+
+      /* --- 手動計算器 --- */
       .pc-calc { padding: 14px 10px 12px; }
+      .pc-calc-title { font-size: 15px; }
+      .pc-calc-row { font-size: 13px; }
+      .pc-calc-row input { width: 76px; }   /* 字體維持 16px 以上，避免 iPhone 點輸入框時自動放大 */
+
+      /* --- 快速計算 --- */
+      .qc-step { padding: 18px 0; }
+      .qc-plans { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+      .qc-plan b { font-size: 13px; }
+      .qc-plan small { font-size: 11px; }
+      .qc-qty { font-size: 13px; }
+      .qc-big strong { font-size: 28px; }
+
+      /* --- 會員方案 --- */
+      .pc-mprice { font-size: 13px; padding: 4px 14px; }
+      .pc-mplan ul { font-size: 13px; }
+    }
+
+    /* 超小螢幕（舊款 iPhone SE 等） */
+    @media (max-width: 380px) {
+      .bt-txt { font-size: 11px; }
+      .bt-ico { font-size: 16px; }
+      .pc-box b, .pc-stat b { font-size: 14px; }
     }
   </style>
 </head>
@@ -309,10 +373,18 @@
 
         <!-- 書籤 Tab -->
         <div class="bookmark-tabs">
-          <button class="bookmark-tab active" data-sub="ranking">🔥 綜合排行</button>
-          <button class="bookmark-tab" data-sub="detail">🔍 各平台詳情</button>
-          <button class="bookmark-tab" data-sub="calc">➕ 快速計算機</button>
-          <button class="bookmark-tab" data-sub="member">👑 會員方案</button>
+          <button class="bookmark-tab active" data-sub="ranking">
+            <span class="bt-ico">🔥</span><span class="bt-txt">綜合排行</span>
+          </button>
+          <button class="bookmark-tab" data-sub="detail">
+            <span class="bt-ico">🔍</span><span class="bt-txt"><span class="bt-long">各</span>平台詳情</span>
+          </button>
+          <button class="bookmark-tab" data-sub="calc">
+            <span class="bt-ico">➕</span><span class="bt-txt">快速計算<span class="bt-long">機</span></span>
+          </button>
+          <button class="bookmark-tab" data-sub="member">
+            <span class="bt-ico">👑</span><span class="bt-txt">會員方案</span>
+          </button>
         </div>
 
         <!-- ▌綜合排行 -->
